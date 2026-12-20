@@ -8,6 +8,12 @@ const archivar = vi.fn()
 const batch = vi.hoisted(() => ({ set: vi.fn(), update: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('firebase/firestore', () => ({ collection: vi.fn(() => 'col'), doc: vi.fn((...a: unknown[]) => ({ id: a.length === 1 ? 'nuevo1' : a[a.length - 1] })), serverTimestamp: vi.fn(() => 'ts'), writeBatch: vi.fn(() => batch) }))
+const llenar = vi.hoisted(() => vi.fn())
+vi.mock('../catalogo/useCatalogo', async (orig) => ({
+  ...(await orig<typeof import('../catalogo/useCatalogo')>()),
+  useCatalogo: (col: string) => ({ vacio: false, activos: col === 'marcas' ? [{ id: 'esun', nombre: 'Esun' }, { id: 'sunlu', nombre: 'Sunlu' }] : [{ id: 'pla', nombre: 'PLA' }, { id: 'petg', nombre: 'PETG' }] }),
+  useLlenarCatalogo: llenar,
+}))
 vi.mock('../auditoria/archivar', () => ({ archivar: (...a: unknown[]) => archivar(...a) }))
 vi.mock('./useFilamentos', () => ({
   useFilamentos: () => [
@@ -42,7 +48,7 @@ test('archivar pide motivo y llama a archivar con el estado anterior', async () 
 
 test('agregar un carrete crea también su inversión de filamento en el mismo lote', async () => {
   ver()
-  await userEvent.type(screen.getByLabelText('Marca'), 'Sunlu')
+  await userEvent.selectOptions(screen.getByLabelText('Marca'), 'Sunlu')
   await userEvent.clear(screen.getByLabelText('Costo ($)'))
   await userEvent.type(screen.getByLabelText('Costo ($)'), '350')
   await userEvent.click(screen.getByRole('button', { name: 'Agregar' }))
@@ -54,4 +60,12 @@ test('agregar un carrete crea también su inversión de filamento en el mismo lo
     { merge: true },
   )
   expect(batch.commit).toHaveBeenCalled()
+})
+
+test('marca y material se eligen del catálogo, y el catálogo se llena con los carretes existentes', () => {
+  ver()
+  expect(screen.getByLabelText('Marca').tagName).toBe('SELECT')
+  expect(screen.getByLabelText('Material')).toHaveValue('PLA')
+  expect(llenar).toHaveBeenCalledWith('marcas', expect.anything(), ['Sunlu', 'Esun'])
+  expect(llenar).toHaveBeenCalledWith('materiales', expect.anything(), expect.arrayContaining(['TPU', 'PETG']))
 })

@@ -9,6 +9,8 @@ import { idInversionFilamento } from '../inversiones/tipos'
 import { formatMXN } from '../lib/money'
 import { saved } from '../lib/saved'
 import { useNegocio } from '../negocio/context'
+import SelectCatalogo from '../catalogo/SelectCatalogo'
+import { MATERIALES_INICIALES, useCatalogo, useLlenarCatalogo } from '../catalogo/useCatalogo'
 import { nombreFilamento, pocoFilamento, type Filamento } from './tipos'
 import TituloPagina from '../layout/TituloPagina'
 import { useFilamentos } from './useFilamentos'
@@ -88,11 +90,16 @@ export default function FilamentosPage() {
 
 function FormularioFilamento({ inicial, onListo }: { inicial: Filamento; onListo: () => void }) {
   const { id } = useNegocio()
+  const lista = useFilamentos()
+  const marcas = useCatalogo('marcas')
+  const materiales = useCatalogo('materiales')
+  useLlenarCatalogo('marcas', marcas, lista?.map((x) => x.marca))
+  useLlenarCatalogo('materiales', materiales, lista && [...MATERIALES_INICIALES, ...lista.map((x) => x.material)])
   const [f, setF] = useState(inicial)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const nuevo = !inicial.id
-  const texto = (k: 'marca' | 'material' | 'color') => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }))
+  const texto = (k: 'color') => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }))
   const valido = f.carreteGramos > 0 && f.restanteGramos >= 0 && f.restanteGramos <= f.carreteGramos && (f.marca.trim() || f.color.trim())
 
   async function guardar(e: React.FormEvent) {
@@ -127,9 +134,9 @@ function FormularioFilamento({ inicial, onListo }: { inicial: Filamento; onListo
   return (
     <form onSubmit={guardar} className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{nuevo ? 'Agregar carrete' : 'Editar carrete'}</h2>
-      <div className="grid grid-cols-3 gap-3">
-        <label className="flex flex-col gap-1 text-sm">Marca<input value={f.marca} onChange={texto('marca')} className={campo} /></label>
-        <label className="flex flex-col gap-1 text-sm">Material<input value={f.material} onChange={texto('material')} className={campo} /></label>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <SelectCatalogo etiqueta="Marca" col="marcas" opciones={marcas?.activos ?? []} valor={f.marca} onCambio={(marca) => setF((p) => ({ ...p, marca }))} textoNuevo="+ Nueva marca…" />
+        <SelectCatalogo etiqueta="Material" col="materiales" opciones={materiales?.activos ?? []} valor={f.material} onCambio={(material) => setF((p) => ({ ...p, material }))} textoNuevo="+ Nuevo material…" />
         <label className="flex flex-col gap-1 text-sm">Color<input value={f.color} onChange={texto('color')} className={campo} /></label>
         <CampoNumero etiqueta="Peso del carrete" unidad="g" valor={f.carreteGramos} onCambio={(v) => setF((p) => ({ ...p, carreteGramos: v, restanteGramos: nuevo ? v : p.restanteGramos }))} />
         <CampoNumero etiqueta="Costo" unidad="$" dinero valor={f.costoCents} onCambio={(v) => setF((p) => ({ ...p, costoCents: v }))} />
