@@ -1,6 +1,6 @@
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/context'
 import CampoNumero from '../config/CampoNumero'
 import { TARIFA_INICIAL_CENTS, type ConfigNegocio } from '../config/tipos'
@@ -13,60 +13,67 @@ import { saved } from '../lib/saved'
 import { cotizar, type Material, type Trabajador } from '../lib/cotizador'
 import { formatMXN } from '../lib/money'
 import { useNegocio } from '../negocio/context'
+import { editarCotizacion } from '../cotizaciones/editar'
+import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import TituloPagina from '../layout/TituloPagina'
 import Resultado from './Resultado'
 
-export default function Calculadora() {
+// Con `cot` edita esa cotización: se precarga y conserva los parámetros con que se cotizó (tarifa de luz incluida)
+export default function Calculadora({ cot }: { cot?: Cotizacion }) {
   const { config, tarifa } = useConfig()
   const filamentos = useFilamentos()
   if (config === undefined || tarifa === undefined || filamentos === undefined) return null
-  return <Formulario filamentos={filamentos} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa} />
+  return <Formulario filamentos={filamentos} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa && !cot} cot={cot} />
 }
 
 const MATERIAL_NUEVO: Material = { gramos: 0, carreteCents: 0, carreteGramos: 1000 }
 
-function Formulario({ config, kwhCents, sinTarifa, filamentos }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[] }) {
-  const [materiales, setMateriales] = useState<Material[]>([MATERIAL_NUEVO])
-  const [disenoCents, setDiseno] = useState(0)
-  const [post, setPost] = useState(0)
-  const [empaqueMin, setEmpaqueMin] = useState(0)
-  const [soporte, setSoporte] = useState(0)
-  const [extras, setExtras] = useState<Trabajador[]>([])
-  const [horas, setHoras] = useState(0)
-  const [envioCents, setEnvio] = useState(0)
-  const [otrosCents, setOtros] = useState(0)
-  const [empaqueCents, setEmpaqueCents] = useState(config.empaqueCents)
-  const [margenPct, setMargen] = useState(config.margenPct)
-  const [piezas, setPiezas] = useState(1)
-  const [proyecto, setProyecto] = useState('')
-  const [cliente, setCliente] = useState('')
+function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; cot?: Cotizacion }) {
+  const e0 = cot?.entrada
+  const f = useMemo(() => e0 ?? { ...config, tarifaKwhCents: kwhCents }, [e0, config, kwhCents]) // parámetros del negocio: los guardados al editar, los vigentes al cotizar
+  const [materiales, setMateriales] = useState<Material[]>(e0?.materiales ?? [MATERIAL_NUEVO])
+  const [disenoCents, setDiseno] = useState(e0?.disenoCents ?? 0)
+  const [post, setPost] = useState(e0?.minutosPostproceso ?? 0)
+  const [empaqueMin, setEmpaqueMin] = useState(e0?.minutosEmpaque ?? 0)
+  const [soporte, setSoporte] = useState(e0?.minutosSoporte ?? 0)
+  const [extras, setExtras] = useState<Trabajador[]>(e0?.extras ?? [])
+  const [horas, setHoras] = useState(e0?.horasImpresion ?? 0)
+  const [envioCents, setEnvio] = useState(e0?.envioCents ?? 0)
+  const [otrosCents, setOtros] = useState(e0?.otrosCents ?? 0)
+  const [empaqueCents, setEmpaqueCents] = useState(e0?.empaqueCents ?? config.empaqueCents)
+  const [margenPct, setMargen] = useState(e0?.margenPct ?? config.margenPct)
+  const [piezas, setPiezas] = useState(cot?.piezas ?? 1)
+  const [proyecto, setProyecto] = useState(cot?.proyecto ?? '')
+  const [cliente, setCliente] = useState(cot?.cliente ?? '')
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok' | 'error'>('')
+  const [error, setError] = useState('')
   const { id: negocioId } = useNegocio()
   const user = useAuth()!
+  const navigate = useNavigate()
 
   const entrada = useMemo(
     () => ({
         materiales,
         disenoCents,
-        tarifaHoraCents: config.tarifaHoraCents,
+        tarifaHoraCents: f.tarifaHoraCents,
         minutosPostproceso: post,
         minutosEmpaque: empaqueMin,
         minutosSoporte: soporte,
         extras,
         horasImpresion: horas,
-        tarifaKwhCents: kwhCents,
-        potenciaW: config.potenciaW,
-        impresoraCents: config.impresoraCents,
-        vidaUtilHoras: config.vidaUtilHoras,
-        gastosMensualesCents: config.gastosMensualesCents,
-        piezasPorMes: config.piezasPorMes,
+        tarifaKwhCents: f.tarifaKwhCents,
+        potenciaW: f.potenciaW,
+        impresoraCents: f.impresoraCents,
+        vidaUtilHoras: f.vidaUtilHoras,
+        gastosMensualesCents: f.gastosMensualesCents,
+        piezasPorMes: f.piezasPorMes,
         empaqueCents,
         envioCents,
         otrosCents,
         margenPct,
-        ivaPct: config.ivaPct,
+        ivaPct: f.ivaPct,
       }),
-    [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, config, kwhCents],
+    [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, f],
   )
   const d = useMemo(() => cotizar(entrada), [entrada])
 
@@ -76,6 +83,17 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos }: { config: Confi
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
     setEstado('guardando')
+    setError('')
+    if (cot) {
+      try {
+        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: cliente.trim(), entrada, desglose: d, piezas: Math.max(1, piezas) }, { uid: user.uid, email: user.email })
+        navigate(`/cotizaciones/${cot.id}`)
+      } catch (err) {
+        setError(err instanceof Error && err.message.includes('fabricó') ? err.message : 'No se pudo guardar. Intenta de nuevo.')
+        setEstado('error')
+      }
+      return
+    }
     try {
       // Se guarda la entrada completa (con la tarifa de luz vigente) y el desglose: cambiar parámetros después no altera cotizaciones pasadas
       await saved(addDoc(collection(db, 'negocios', negocioId, 'cotizaciones'), {
@@ -89,7 +107,11 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos }: { config: Confi
 
   return (
     <div>
-    <TituloPagina titulo="Calculadora" subtitulo="Cuánto cobrar por una pieza: material, tiempo, luz, desgaste y tu margen." />
+    {cot ? (
+      <TituloPagina titulo="Editar cotización" subtitulo={`${cot.proyecto}: se recalcula con la tarifa de luz y los costos con que se cotizó.`} />
+    ) : (
+      <TituloPagina titulo="Calculadora" subtitulo="Cuánto cobrar por una pieza: material, tiempo, luz, desgaste y tu margen." />
+    )}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
     <div className="flex flex-col gap-4">
       {sinTarifa && (
@@ -165,17 +187,18 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos }: { config: Confi
 
     </div>
     <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-      <Resultado d={d} margenPct={margenPct} ivaPct={config.ivaPct} piezas={piezas} />
+      <Resultado d={d} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezas} />
 
       <form onSubmit={guardar} className="flex flex-col gap-3 rounded-3xl bg-white p-5">
-        <h2 className="text-lg font-semibold">Guardar cotización</h2>
+        <h2 className="text-lg font-semibold">{cot ? 'Guardar cambios' : 'Guardar cotización'}</h2>
         <div className="grid grid-cols-1 gap-3">
           <label className="flex flex-col gap-1 text-sm">Nombre del proyecto<input value={proyecto} onChange={(e) => setProyecto(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
           <label className="flex flex-col gap-1 text-sm">Cliente (opcional)<input value={cliente} onChange={(e) => setCliente(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
         </div>
-        <button disabled={!proyecto.trim() || estado === 'guardando'} className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50">Guardar cotización</button>
+        <button disabled={!proyecto.trim() || estado === 'guardando'} className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50">{cot ? 'Guardar cambios' : 'Guardar cotización'}</button>
+        {cot && <Link to={`/cotizaciones/${cot.id}`} className="grid min-h-11 place-items-center rounded-xl border border-zinc-300 px-4 text-sm">Cancelar</Link>}
         {estado === 'ok' && <p role="status" className="text-sm text-green-800">Guardada. <Link to="/cotizaciones" className="underline">Ver historial</Link></p>}
-        {estado === 'error' && <p role="alert" className="text-sm text-red-700">No se pudo guardar. Intenta de nuevo.</p>}
+        {estado === 'error' && <p role="alert" className="text-sm text-red-700">{error || 'No se pudo guardar. Intenta de nuevo.'}</p>}
       </form>
     </div>
     </div>

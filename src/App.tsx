@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import CotizacionesPage from './cotizaciones/CotizacionesPage'
 import CotizacionPage from './cotizaciones/CotizacionPage'
+import EditarCotizacionPage from './cotizaciones/EditarCotizacionPage'
 import InversionesPage from './inversiones/InversionesPage'
 import PiezaPage from './piezas/PiezaPage'
 import PiezasPage from './piezas/PiezasPage'
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="calculadora" element={<Calculadora />} />
         <Route path="cotizaciones" element={<CotizacionesPage />} />
         <Route path="cotizaciones/:cotizacionId" element={<CotizacionPage />} />
+        <Route path="cotizaciones/:cotizacionId/editar" element={<EditarCotizacionPage />} />
         <Route path="piezas" element={<PiezasPage />} />
         <Route path="piezas/:piezaId" element={<PiezaPage />} />
         <Route path="inversiones" element={<InversionesPage />} />

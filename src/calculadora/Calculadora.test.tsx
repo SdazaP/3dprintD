@@ -4,24 +4,30 @@ import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { AuthContext } from '../auth/context'
 import { CONFIG_INICIAL } from '../config/tipos'
+import type { Cotizacion } from '../cotizaciones/useCotizaciones'
+import { cotizar } from '../lib/cotizador'
 import { NegocioContext } from '../negocio/context'
 
 const addDoc = vi.fn().mockResolvedValue(undefined)
 const inv = vi.hoisted(() => ({ lista: [] as unknown[] }))
 vi.mock('../firebase', () => ({ db: {} }))
-vi.mock('firebase/firestore', () => ({ addDoc: (...a: unknown[]) => addDoc(...a), collection: vi.fn(() => 'col'), serverTimestamp: vi.fn(() => 'ts') }))
+const lote = vi.hoisted(() => ({ update: vi.fn(), set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('firebase/firestore', () => ({
+  addDoc: (...a: unknown[]) => addDoc(...a), collection: vi.fn(() => 'col'), serverTimestamp: vi.fn(() => 'ts'),
+  doc: vi.fn((_db: unknown, ...ruta: string[]) => ruta.join('/')), writeBatch: () => lote,
+}))
 vi.mock('../config/useConfig', () => ({
   useConfig: () => ({ config: CONFIG_INICIAL, tarifa: { id: 't', kwhCents: 200, cp: '90370', fecha: new Date() } }),
 }))
 vi.mock('../filamentos/useFilamentos', () => ({ useFilamentos: () => inv.lista }))
 const { default: Calculadora } = await import('./Calculadora')
 
-const ver = () =>
+const ver = (cot?: Cotizacion) =>
   render(
     <MemoryRouter>
       <AuthContext value={{ uid: 'u1' } as never}>
         <NegocioContext value={{ id: 'n1', nombre: 'N', propietarioUid: 'u1', miembroUids: ['u1'] }}>
-          <Calculadora />
+          <Calculadora cot={cot} />
         </NegocioContext>
       </AuthContext>
     </MemoryRouter>,
@@ -68,4 +74,18 @@ test('elegir un carrete del inventario rellena y muestra su costo y peso', async
   expect(screen.getByLabelText('$ por carrete')).toHaveValue('420.00')
   expect(screen.getByLabelText('g por carrete')).toHaveValue('750')
   inv.lista = []
+})
+
+test('editar precarga la cotización, conserva su tarifa de luz y guarda la versión anterior en auditoría', async () => {
+  const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 100, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0, tarifaKwhCents: 150, envioCents: 0, otrosCents: 0, margenPct: 100 }
+  const cot: Cotizacion = { id: 'c1', proyecto: 'Maceta', cliente: 'Ana', entrada, desglose: cotizar(entrada), piezas: 1, estado: 'cotizada', creado: new Date() }
+  ver(cot)
+  expect(screen.getByLabelText('Nombre del proyecto')).toHaveValue('Maceta')
+  expect(screen.getByLabelText('Gramos')).toHaveValue('100')
+  await userEvent.clear(screen.getByLabelText('Cantidad de piezas'))
+  await userEvent.type(screen.getByLabelText('Cantidad de piezas'), '2')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(addDoc).not.toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Maceta' }))
+  expect(lote.update).toHaveBeenCalledWith('negocios/n1/cotizaciones/c1', expect.objectContaining({ piezas: 2, entrada: expect.objectContaining({ tarifaKwhCents: 150 }) }))
+  expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accion: 'editar', entidadId: 'c1', antes: expect.objectContaining({ piezas: 1 }) }))
 })
