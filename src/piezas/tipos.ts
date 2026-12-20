@@ -13,7 +13,8 @@ export type Pieza = {
   gananciaCotizadaCents?: number
   costoCotizadoCents: number
   costoRealCents: number
-  estado: 'fabricada' | 'vendida'
+  costoMaterialRealCents?: number
+  estado: 'fabricada' | 'vendida' | 'interna' // interna: herramienta del taller, no se vende
   ventaId?: string
   gananciaRealCents?: number // solo vendidas
   uid?: string

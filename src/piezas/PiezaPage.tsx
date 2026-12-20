@@ -74,10 +74,10 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
         volverTexto="Piezas"
         titulo={pieza.proyecto}
         datos={[pieza.cliente, `Fabricada ${pieza.creado.toLocaleDateString('es-MX')}`, `${pieza.cantidad} pieza${pieza.cantidad === 1 ? '' : 's'}`, `merma ${pieza.mermaGramos} g`].filter(Boolean).join(' · ')}
-        estado={pieza.estado === 'vendida' ? <span className="pill bg-green-100 text-green-900">Vendida</span> : <span className="pill bg-amber-100 text-amber-900">Por vender</span>}
+        estado={pieza.estado === 'vendida' ? <span className="pill bg-green-100 text-green-900">Vendida</span> : pieza.estado === 'interna' ? <span className="pill bg-zinc-100 text-zinc-800">Uso interno</span> : <span className="pill bg-amber-100 text-amber-900">Por vender</span>}
       >
         {pieza.estado === 'vendida' && venta && <button type="button" onClick={() => setAnulando(true)} className="min-h-12 rounded-xl border border-red-700 px-5 text-sm">Anular venta</button>}
-        {pieza.estado === 'fabricada' && <button type="button" onClick={() => setConfirmando(true)} className="min-h-12 rounded-xl border border-red-700 px-5 text-sm">Archivar</button>}
+        {pieza.estado !== 'vendida' && <button type="button" onClick={() => setConfirmando(true)} className="min-h-12 rounded-xl border border-red-700 px-5 text-sm">Archivar</button>}
       </EncabezadoDetalle>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -100,6 +100,7 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
 
       <section className="rounded-3xl bg-white p-5">
         <h3 className="mb-3 text-lg font-semibold">Cotizado vs real</h3>
+        {pieza.estado === 'interna' && <p className="mb-3 text-sm text-zinc-600">Herramienta del taller: no se vende. Su filamento ya cuenta en lo invertido, así que no cambia el balance.</p>}
         <dl className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-2 text-sm">
           <dt />
           <dd className="text-right text-zinc-500">Cotizado</dd>
@@ -107,12 +108,14 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
           <dt>Costo</dt>
           <dd className="text-right">{formatMXN(pieza.costoCotizadoCents)}</dd>
           <dd className="text-right">{formatMXN(pieza.costoRealCents)}</dd>
+          {pieza.estado !== 'interna' && <>
           <dt>Precio sin IVA</dt>
           <dd className="text-right">{pieza.precioBaseCotizadoCents === undefined ? '—' : formatMXN(pieza.precioBaseCotizadoCents)}</dd>
           <dd className="text-right">{venta ? formatMXN(venta.netoCents) : '—'}</dd>
           <dt className="font-medium">Ganancia</dt>
           <dd className="text-right font-medium">{gananciaCot === undefined ? '—' : formatMXN(gananciaCot)}</dd>
           <dd className="text-right font-medium" data-testid="ganancia-real">{venta ? formatMXN(venta.gananciaRealCents) : '—'}</dd>
+          </>}
         </dl>
         {venta && <p className="mt-2 text-sm text-zinc-600">Vendida el {venta.fecha}: cobraste {formatMXN(venta.cobradoCents)}{venta.incluyeIva ? ' (con IVA)' : ' (sin IVA)'}.</p>}
       </section>

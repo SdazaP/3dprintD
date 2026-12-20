@@ -85,6 +85,9 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
   }
 
   const porVender = piezas.filter((p) => p.estado === 'fabricada')
+  // El filamento ya cuenta en lo invertido: las herramientas solo se informan, no se restan del balance
+  const internas = piezas.filter((p) => p.estado === 'interna')
+  const materialInterno = internas.reduce((t, p) => t + (p.costoMaterialRealCents ?? p.costoRealCents), 0)
   const pocos = filamentos.filter(pocoFilamento)
   const luzVencida = tarifaFecha ? tarifaVencida(tarifaFecha, ahora) : false
   const atender = [
@@ -182,6 +185,7 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
             ))}
           </ul>
           {porVender.length > 5 && <Link to="/piezas" className="text-sm font-medium text-[var(--green)] underline">Ver las {porVender.length}</Link>}
+          {internas.length > 0 && <p data-testid="herramientas" className="mt-auto border-t border-[var(--line)] pt-3 text-sm text-zinc-600">Material en herramientas: <strong className="font-semibold text-[var(--ink)] tabular-nums">{formatMXN(materialInterno)}</strong> ({internas.length} {internas.length === 1 ? 'pieza' : 'piezas'} de uso interno)</p>}
         </section>
       </div>
 

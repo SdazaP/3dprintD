@@ -25,3 +25,10 @@ test('rechaza si no alcanza el filamento', () => {
 test('rechaza si falta elegir carrete', () => {
   expect(() => armarPieza(cot, [{ filamentoId: '', gramos: 10, mermaGramos: 0 }], new Map())).toThrow(/Elige un carrete/)
 })
+
+test('una cotización de uso interno da una pieza interna y descuenta el filamento igual', () => {
+  const r = armarPieza({ ...cot, usoInterno: true }, [{ filamentoId: 'f1', gramos: 100, mermaGramos: 0 }], new Map([['f1', rojo]]))
+  expect(r.pieza.estado).toBe('interna')
+  expect(r.descuentos.get('f1')).toBe(100)
+  expect(armarPieza(cot, [{ filamentoId: 'f1', gramos: 1, mermaGramos: 0 }], new Map([['f1', rojo]])).pieza.estado).toBe('fabricada')
+})

@@ -49,7 +49,7 @@ export default function CotizacionPage() {
         volverTexto="Cotizaciones"
         titulo={c.proyecto}
         datos={datos}
-        estado={c.estado === 'fabricada' ? <span className="pill bg-green-100 text-green-900">Fabricada</span> : <span className="pill bg-amber-100 text-amber-900">Por fabricar</span>}
+        estado={<>{c.usoInterno && <span className="pill bg-zinc-100 text-zinc-800">Uso interno</span>}{c.estado === 'fabricada' ? <span className="pill bg-green-100 text-green-900">Fabricada</span> : <span className="pill bg-amber-100 text-amber-900">Por fabricar</span>}</>}
       >
         {c.estado === 'cotizada' && <Link to={`/cotizaciones/${c.id}/editar`} className="grid min-h-12 place-items-center rounded-xl border border-zinc-300 px-5 text-sm">Editar</Link>}
         <button type="button" onClick={() => window.print()} className="min-h-12 rounded-xl border border-zinc-300 px-5 text-sm">Imprimir / guardar PDF</button>
@@ -74,13 +74,13 @@ export default function CotizacionPage() {
               {c.estado === 'cotizada' ? (
                 <>
                   <p className="text-lg font-semibold leading-snug">Fabricar la pieza</p>
-                  <p className="text-sm text-zinc-600">Al fabricarla se descuenta el filamento del inventario y la pieza queda lista para venderse.</p>
+                  <p className="text-sm text-zinc-600">Al fabricarla se descuenta el filamento del inventario{c.usoInterno ? ' y la pieza queda como herramienta del taller.' : ' y la pieza queda lista para venderse.'}</p>
                   <button type="button" onClick={() => setFabricando(true)} className="min-h-12 rounded-xl bg-primary px-5 text-sm">Registrar fabricación</button>
                 </>
               ) : (
                 <>
                   <p className="text-lg font-semibold leading-snug">Ya se fabricó</p>
-                  <p className="text-sm text-zinc-600">Registra la venta desde la pieza para medir la ganancia real.</p>
+                  <p className="text-sm text-zinc-600">{c.usoInterno ? 'Es una herramienta del taller: no se vende.' : 'Registra la venta desde la pieza para medir la ganancia real.'}</p>
                   <Link to={c.piezaId ? `/piezas/${c.piezaId}` : '/piezas'} className="grid min-h-12 place-items-center rounded-full bg-primary px-5 text-sm">Ver la pieza</Link>
                 </>
               )}

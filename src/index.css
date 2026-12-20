@@ -113,6 +113,7 @@ button.border.border-zinc-300:hover:not(:disabled), a.border.border-zinc-300:hov
 .bg-red-100 { background: var(--neg-bg); }
 .bg-green-100 { background: var(--pos-bg); }
 .bg-amber-100, .bg-amber-50 { background: var(--warn-bg); }
+.bg-zinc-100 { background: var(--active); }
 .text-amber-900 { color: var(--warn-ink); }
 .border-amber-300 { border-color: color-mix(in srgb, var(--warn-ink) 40%, transparent); }
 .bg-red-700 { background: #b42318; color: #fff; }

@@ -38,8 +38,10 @@ export function semilla(): Record<string, Record<string, unknown>> {
     ['Lámpara de mesa', 'Estudio Nogal', 260, 10, 'blanco', '2026-12-05', 1, ['2026-12-11', 64000]],
     ['Base para celular', 'Jorge S.', 90, 4, 'verde', '2026-12-14', 3, null],
     ['Engranes de repuesto', 'Taller Hidalgo', 70, 3, 'petg', '2026-12-17', 4, undefined],
+    ['Soporte de carretes', '', 120, 5, 'negro', '2026-12-09', 1, null], // herramienta del taller
   ]
   trabajos.forEach(([proyecto, cliente, gramos, horas, fil, fecha, piezas, venta], i) => {
+    const usoInterno = proyecto === 'Soporte de carretes'
     const f = carretes.find((c) => c[0] === fil)!
     const entrada: EntradaCotizacion = {
       materiales: [{ gramos, carreteCents: f[4], carreteGramos: 1000, filamentoId: fil }], disenoCents: 0, tarifaHoraCents: config.tarifaHoraCents,
@@ -50,13 +52,13 @@ export function semilla(): Record<string, Record<string, unknown>> {
     const d = cotizar(entrada)
     const cot = `c${i + 1}`
     const fabricada = venta !== undefined
-    s[`${N}/cotizaciones/${cot}`] = { proyecto, cliente, entrada, desglose: d, piezas, estado: fabricada ? 'fabricada' : 'cotizada', creado: dia(fecha), ...(fabricada ? { piezaId: `p${i + 1}` } : {}) }
+    s[`${N}/cotizaciones/${cot}`] = { proyecto, cliente, usoInterno, entrada, desglose: d, piezas, estado: fabricada ? 'fabricada' : 'cotizada', creado: dia(fecha), ...(fabricada ? { piezaId: `p${i + 1}` } : {}) }
     if (!fabricada) return
     const costo = Math.round(d.subtotal) * piezas
     const pieza: Record<string, unknown> = {
       cotizacionId: cot, proyecto, cliente, cantidad: piezas, usos: [{ filamentoId: fil, gramos: gramos * piezas, mermaGramos: 8 }], mermaGramos: 8,
       precioCotizadoCents: Math.round(d.total) * piezas, precioBaseCotizadoCents: Math.round(d.precioBase) * piezas, gananciaCotizadaCents: Math.round(d.ganancia) * piezas,
-      costoCotizadoCents: costo, costoRealCents: costo, estado: venta ? 'vendida' : 'fabricada', uid: 'demo-dueno', creado: dia(fecha),
+      costoCotizadoCents: costo, costoRealCents: costo, estado: venta ? 'vendida' : usoInterno ? 'interna' : 'fabricada', costoMaterialRealCents: Math.round(d.material) * piezas, uid: 'demo-dueno', creado: dia(fecha),
     }
     if (venta) {
       const neto = Math.round(venta[1] / 1.16)

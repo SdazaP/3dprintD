@@ -89,3 +89,12 @@ test('editar precarga la cotización, conserva su tarifa de luz y guarda la vers
   expect(lote.update).toHaveBeenCalledWith('negocios/n1/cotizaciones/c1', expect.objectContaining({ piezas: 2, entrada: expect.objectContaining({ tarifaKwhCents: 150 }) }))
   expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accion: 'editar', entidadId: 'c1', antes: expect.objectContaining({ piezas: 1 }) }))
 })
+
+test('"Para el taller" oculta el cliente y guarda la cotización como uso interno', async () => {
+  ver()
+  await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Soporte de carretes')
+  await userEvent.click(screen.getByRole('checkbox', { name: /Para el taller/ }))
+  expect(screen.queryByLabelText('Cliente (opcional)')).not.toBeInTheDocument()
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(addDoc).toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Soporte de carretes', usoInterno: true, cliente: '' }))
+})

@@ -50,7 +50,7 @@ export default function DuplicadosPage() {
               key={p.id}
               etiqueta={`Registro ${i + 1} · ${cuando(p.creado)}${quien(p.uid) ? ' · ' + quien(p.uid) : ''}`}
               lineas={[
-                `Estado: ${p.estado === 'vendida' ? 'vendida' : 'por vender'}`,
+                `Estado: ${p.estado === 'vendida' ? 'vendida' : p.estado === 'interna' ? 'uso interno' : 'por vender'}`,
                 `Filamento: ${p.usos.reduce((s, u) => s + u.gramos + u.mermaGramos, 0)} g (merma ${p.mermaGramos} g)`,
                 `Costo real: ${formatMXN(p.costoRealCents)}`,
               ]}

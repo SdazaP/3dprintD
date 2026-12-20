@@ -85,3 +85,11 @@ test('"Por atender" junta piezas por vender y filamento que se acaba, con su acc
   expect(screen.getByText('Poco Sunlu PLA Rojo')).toBeInTheDocument()
   expect(screen.getAllByRole('link', { name: 'Registrar venta' })).toHaveLength(2)
 })
+
+test('las herramientas del taller no esperan venta: se informan como material usado', () => {
+  datos.piezas = [{ id: 'h', proyecto: 'Soporte de carretes', estado: 'interna', costoRealCents: 9000, costoMaterialRealCents: 2400, creado: new Date() }]
+  ver()
+  expect(screen.queryByText(/espera venderse/)).not.toBeInTheDocument()
+  expect(screen.getByTestId('herramientas').textContent).toContain('$24.00')
+  expect(screen.getByTestId('herramientas').textContent).toContain('1 pieza de uso interno')
+})

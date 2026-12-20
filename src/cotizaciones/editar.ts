@@ -4,7 +4,7 @@ import { db } from '../firebase'
 import { saved } from '../lib/saved'
 import type { Cotizacion } from './useCotizaciones'
 
-export type CambiosCotizacion = Pick<Cotizacion, 'proyecto' | 'cliente' | 'entrada' | 'desglose' | 'piezas'>
+export type CambiosCotizacion = Pick<Cotizacion, 'proyecto' | 'cliente' | 'entrada' | 'desglose' | 'piezas' | 'usoInterno'>
 
 // Solo se edita lo que no se ha fabricado: la pieza guarda costo y precio de la cotización.
 // La versión anterior queda en auditoría, en el mismo lote que el cambio.

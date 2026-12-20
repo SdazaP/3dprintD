@@ -23,7 +23,7 @@ export default function PiezasPage() {
 
   return (
     <>
-    <TituloPagina titulo="Piezas" subtitulo="Lo que has fabricado: por vender y vendidas, con su ganancia real." />
+    <TituloPagina titulo="Piezas" subtitulo="Lo que has fabricado: por vender, vendidas y herramientas del taller." />
     <section className="flex flex-col gap-3 pb-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">{filtradas.length !== lista.length ? `${filtradas.length} de ${lista.length} piezas` : `${lista.length} ${lista.length === 1 ? 'pieza' : 'piezas'}`}</h2>
@@ -47,6 +47,7 @@ export default function PiezasPage() {
           <option value="todas">Todas</option>
           <option value="fabricada">Por vender</option>
           <option value="vendida">Vendidas</option>
+          <option value="interna">Uso interno</option>
         </select>
       </div>
       {lista.length === 0 && <p className="text-sm text-zinc-600">Aún no hay piezas. Se crean al fabricar una cotización.</p>}
@@ -54,20 +55,21 @@ export default function PiezasPage() {
       <ul className="flex flex-col">
         {visibles.map((p) => {
           const vendida = p.estado === 'vendida'
-          const ganancia = vendida ? p.gananciaRealCents : p.gananciaCotizadaCents
+          const interna = p.estado === 'interna'
+          const ganancia = vendida ? p.gananciaRealCents : interna ? undefined : p.gananciaCotizadaCents
           return (
             <li key={p.id}>
               <Link to={`/piezas/${p.id}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">
                     {p.proyecto}
-                    <span className={`pill ml-2 !text-xs !font-medium ${vendida ? 'bg-green-100 text-green-900' : 'bg-amber-100 text-amber-900'}`}>{vendida ? 'Vendida' : 'Por vender'}</span>
+                    <span className={`pill ml-2 !text-xs !font-medium ${vendida ? 'bg-green-100 text-green-900' : interna ? 'bg-zinc-100 text-zinc-800' : 'bg-amber-100 text-amber-900'}`}>{vendida ? 'Vendida' : interna ? 'Uso interno' : 'Por vender'}</span>
                   </span>
                   <span className="text-zinc-600">{[p.cliente, p.creado.toLocaleDateString('es-MX'), `${p.cantidad} pza${p.cantidad === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="text-right">
-                  <span className="block text-base font-semibold tabular-nums">{formatMXN(p.precioCotizadoCents)}</span>
-                  <span className="text-zinc-600">{ganancia === undefined ? 'Costo ' + formatMXN(p.costoRealCents) : `${vendida ? 'Ganancia real' : 'Ganancia cotizada'} ${formatMXN(ganancia)}`}</span>
+                  <span className="block text-base font-semibold tabular-nums">{formatMXN(interna ? p.costoRealCents : p.precioCotizadoCents)}</span>
+                  <span className="text-zinc-600">{interna ? 'Costo real' : ganancia === undefined ? 'Costo ' + formatMXN(p.costoRealCents) : `${vendida ? 'Ganancia real' : 'Ganancia cotizada'} ${formatMXN(ganancia)}`}</span>
                 </span>
               </Link>
             </li>

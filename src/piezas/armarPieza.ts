@@ -7,7 +7,7 @@ export type DatosFilamento = Pick<Filamento, 'marca' | 'material' | 'color' | 'c
 
 // Calcula la pieza fabricada y cuántos gramos se descuentan de cada carrete. No toca la base.
 // El costo real cambia solo el material (gramos reales + merma); lo demás se toma de la cotización.
-export function armarPieza(c: Pick<Cotizacion, 'id' | 'proyecto' | 'cliente' | 'desglose' | 'piezas'>, usos: Uso[], filamentos: Map<string, DatosFilamento>) {
+export function armarPieza(c: Pick<Cotizacion, 'id' | 'proyecto' | 'cliente' | 'desglose' | 'piezas' | 'usoInterno'>, usos: Uso[], filamentos: Map<string, DatosFilamento>) {
   const descuentos = new Map<string, number>()
   let materialReal = 0
   let merma = 0
@@ -40,7 +40,7 @@ export function armarPieza(c: Pick<Cotizacion, 'id' | 'proyecto' | 'cliente' | '
       costoCotizadoCents,
       costoMaterialRealCents,
       costoRealCents: (d.subtotal - d.material) * c.piezas + costoMaterialRealCents,
-      estado: 'fabricada',
+      estado: c.usoInterno ? ('interna' as const) : ('fabricada' as const),
     },
     descuentos,
   }

@@ -20,12 +20,12 @@ export default function CotizacionesPage() {
           <li key={c.id}>
             <Link to={`/cotizaciones/${c.id}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm">
               <span className="min-w-0 flex-1">
-                <span className="block font-medium">{c.proyecto}{c.estado === 'fabricada' && <span className="pill ml-2 bg-green-100 !text-xs !font-medium text-green-900">Fabricada</span>}</span>
+                <span className="block font-medium">{c.proyecto}{c.usoInterno && <span className="pill ml-2 bg-zinc-100 !text-xs !font-medium text-zinc-800">Uso interno</span>}{c.estado === 'fabricada' && <span className="pill ml-2 bg-green-100 !text-xs !font-medium text-green-900">Fabricada</span>}</span>
                 <span className="text-zinc-600">{[c.cliente, c.creado.toLocaleDateString('es-MX'), `${c.piezas} pza${c.piezas === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="text-right">
-                <span className="block text-base font-semibold tabular-nums">{formatMXN(c.desglose.total * c.piezas)}</span>
-                <span className="text-zinc-600">Ganancia {formatMXN(c.desglose.ganancia * c.piezas)}</span>
+                <span className="block text-base font-semibold tabular-nums">{formatMXN((c.usoInterno ? c.desglose.subtotal : c.desglose.total) * c.piezas)}</span>
+                <span className="text-zinc-600">{c.usoInterno ? 'Costo' : `Ganancia ${formatMXN(c.desglose.ganancia * c.piezas)}`}</span>
               </span>
             </Link>
           </li>

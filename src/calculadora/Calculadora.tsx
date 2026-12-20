@@ -45,6 +45,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
   const [piezas, setPiezas] = useState(cot?.piezas ?? 1)
   const [proyecto, setProyecto] = useState(cot?.proyecto ?? '')
   const [cliente, setCliente] = useState(cot?.cliente ?? '')
+  const [usoInterno, setUsoInterno] = useState(cot?.usoInterno ?? false)
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok' | 'error'>('')
   const [error, setError] = useState('')
   const { id: negocioId } = useNegocio()
@@ -86,7 +87,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
     setError('')
     if (cot) {
       try {
-        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: cliente.trim(), entrada, desglose: d, piezas: Math.max(1, piezas) }, { uid: user.uid, email: user.email })
+        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas) }, { uid: user.uid, email: user.email })
         navigate(`/cotizaciones/${cot.id}`)
       } catch (err) {
         setError(err instanceof Error && err.message.includes('fabricó') ? err.message : 'No se pudo guardar. Intenta de nuevo.')
@@ -97,7 +98,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
     try {
       // Se guarda la entrada completa (con la tarifa de luz vigente) y el desglose: cambiar parámetros después no altera cotizaciones pasadas
       await saved(addDoc(collection(db, 'negocios', negocioId, 'cotizaciones'), {
-        proyecto: proyecto.trim(), cliente: cliente.trim(), entrada, desglose: d, piezas: Math.max(1, piezas), estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
+        proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas), estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
       }))
       setEstado('ok')
     } catch {
@@ -193,7 +194,8 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
         <h2 className="text-lg font-semibold">{cot ? 'Guardar cambios' : 'Guardar cotización'}</h2>
         <div className="grid grid-cols-1 gap-3">
           <label className="flex flex-col gap-1 text-sm">Nombre del proyecto<input value={proyecto} onChange={(e) => setProyecto(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
-          <label className="flex flex-col gap-1 text-sm">Cliente (opcional)<input value={cliente} onChange={(e) => setCliente(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={usoInterno} onChange={(e) => setUsoInterno(e.target.checked)} /><span>Para el taller (uso interno)<span className="block text-zinc-600">Herramienta propia: descuenta filamento al fabricarla, pero no se vende.</span></span></label>
+          {!usoInterno && <label className="flex flex-col gap-1 text-sm">Cliente (opcional)<input value={cliente} onChange={(e) => setCliente(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>}
         </div>
         <button disabled={!proyecto.trim() || estado === 'guardando'} className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50">{cot ? 'Guardar cambios' : 'Guardar cotización'}</button>
         {cot && <Link to={`/cotizaciones/${cot.id}`} className="grid min-h-11 place-items-center rounded-xl border border-zinc-300 px-4 text-sm">Cancelar</Link>}
