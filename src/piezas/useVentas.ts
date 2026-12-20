@@ -7,6 +7,7 @@ export type Venta = {
   id: string
   piezaId: string
   proyecto: string
+  cliente?: string
   fecha: string
   cobradoCents: number
   netoCents: number

@@ -11,6 +11,7 @@ import { NegocioContext } from '../negocio/context'
 const addDoc = vi.fn().mockResolvedValue(undefined)
 const inv = vi.hoisted(() => ({ lista: [] as unknown[] }))
 vi.mock('../firebase', () => ({ db: {} }))
+vi.mock('../catalogo/useClientes', () => ({ useClientes: () => [{ id: 'ana', nombre: 'Ana' }, { id: 'juan', nombre: 'Juan' }] }))
 const lote = vi.hoisted(() => ({ update: vi.fn(), set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('firebase/firestore', () => ({
   addDoc: (...a: unknown[]) => addDoc(...a), collection: vi.fn(() => 'col'), serverTimestamp: vi.fn(() => 'ts'),
@@ -97,4 +98,13 @@ test('"Para el taller" oculta el cliente y guarda la cotización como uso intern
   expect(screen.queryByLabelText('Cliente (opcional)')).not.toBeInTheDocument()
   await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
   expect(addDoc).toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Soporte de carretes', usoInterno: true, cliente: '' }))
+})
+
+test('el cliente se elige del catálogo y es opcional', async () => {
+  ver()
+  expect(screen.getByLabelText('Cliente (opcional)')).toHaveValue('')
+  await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Llavero')
+  await userEvent.selectOptions(screen.getByLabelText('Cliente (opcional)'), 'Juan')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(addDoc).toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Llavero', cliente: 'Juan' }))
 })

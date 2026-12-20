@@ -1,4 +1,6 @@
 import { doc, onSnapshot } from 'firebase/firestore'
+import SelectCatalogo from '../catalogo/SelectCatalogo'
+import { useClientes } from '../catalogo/useClientes'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/context'
@@ -128,6 +130,7 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
 }
 
 function VenderForm({ pieza, ivaPct }: { pieza: Pieza; ivaPct: number }) {
+  const clientes = useClientes()
   const negocio = useNegocio()
   const user = useAuth()!
   const [cobrado, setCobrado] = useState(pieza.precioCotizadoCents)
@@ -157,7 +160,7 @@ function VenderForm({ pieza, ivaPct }: { pieza: Pieza; ivaPct: number }) {
       <div className="grid grid-cols-2 gap-3">
         <CampoNumero etiqueta="Cobrado" unidad="$" dinero valor={cobrado} onCambio={setCobrado} />
         <label className="flex flex-col gap-1 text-sm">Fecha<input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
-        <label className="col-span-2 flex flex-col gap-1 text-sm">Cliente<input value={cliente} onChange={(e) => setCliente(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
+        <div className="col-span-2"><SelectCatalogo etiqueta="Cliente" col="clientes" opciones={clientes} valor={cliente} onCambio={setCliente} textoNuevo="+ Nuevo cliente…" sinValor="Sin cliente" /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5 accent-[var(--green)]" checked={incluyeIva} onChange={(e) => setIncluyeIva(e.target.checked)} />Lo cobrado incluye IVA ({ivaPct} %)</label>
       <p className="rounded-2xl bg-[var(--pos-bg)] px-4 py-3 text-sm text-zinc-600">Ganancia real: <strong className="text-base text-[var(--green)]" data-testid="ganancia-previa">{formatMXN(previa.gananciaRealCents)}</strong> (neto {formatMXN(previa.netoCents)} − costo {formatMXN(pieza.costoRealCents)})</p>

@@ -16,6 +16,8 @@ import { useNegocio } from '../negocio/context'
 import { editarCotizacion } from '../cotizaciones/editar'
 import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import TituloPagina from '../layout/TituloPagina'
+import SelectCatalogo from '../catalogo/SelectCatalogo'
+import { useClientes } from '../catalogo/useClientes'
 import Resultado from './Resultado'
 
 // Con `cot` edita esa cotización: se precarga y conserva los parámetros con que se cotizó (tarifa de luz incluida)
@@ -51,6 +53,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
   const { id: negocioId } = useNegocio()
   const user = useAuth()!
   const navigate = useNavigate()
+  const clientes = useClientes()
 
   const entrada = useMemo(
     () => ({
@@ -195,7 +198,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
         <div className="grid grid-cols-1 gap-3">
           <label className="flex flex-col gap-1 text-sm">Nombre del proyecto<input value={proyecto} onChange={(e) => setProyecto(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={usoInterno} onChange={(e) => setUsoInterno(e.target.checked)} /><span>Para el taller (uso interno)<span className="block text-zinc-600">Herramienta propia: descuenta filamento al fabricarla, pero no se vende.</span></span></label>
-          {!usoInterno && <label className="flex flex-col gap-1 text-sm">Cliente (opcional)<input value={cliente} onChange={(e) => setCliente(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>}
+          {!usoInterno && <SelectCatalogo etiqueta="Cliente (opcional)" col="clientes" opciones={clientes} valor={cliente} onCambio={setCliente} textoNuevo="+ Nuevo cliente…" sinValor="Sin cliente" />}
         </div>
         <button disabled={!proyecto.trim() || estado === 'guardando'} className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50">{cot ? 'Guardar cambios' : 'Guardar cotización'}</button>
         {cot && <Link to={`/cotizaciones/${cot.id}`} className="grid min-h-11 place-items-center rounded-xl border border-zinc-300 px-4 text-sm">Cancelar</Link>}
