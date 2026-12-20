@@ -1,4 +1,5 @@
 import { collection, doc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
+import type { Actor } from '../auditoria/archivar'
 import { useEffect, useState } from 'react'
 import { db } from '../firebase'
 import { saved } from '../lib/saved'
@@ -46,6 +47,19 @@ export async function agregarACatalogo(negocioId: string, col: ColeccionCatalogo
   }
   if (n) await saved(batch.commit())
 }
+
+// Cambia solo el nombre de la opción; los registros guardados conservan el anterior. Queda en auditoría.
+export async function renombrarEnCatalogo(negocioId: string, col: ColeccionCatalogo, o: Opcion, nombre: string, actor: Actor) {
+  const limpio = nombre.trim()
+  if (!idCatalogo(limpio)) throw new Error('Escribe un nombre.')
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'negocios', negocioId, col, o.id), { nombre: limpio })
+  batch.set(doc(collection(db, 'negocios', negocioId, 'auditoria')), { accion: 'renombrar', coleccion: col, entidadId: o.id, antes: { nombre: o.nombre }, despues: { nombre: limpio }, uid: actor.uid, email: actor.email, fecha: serverTimestamp() })
+  await saved(batch.commit())
+}
+
+// Busca por nombre normalizado (no por id: una opción renombrada conserva el id de su nombre original)
+export const buscarOpcion = (opciones: Opcion[], nombre: string) => opciones.find((o) => idCatalogo(o.nombre) === idCatalogo(nombre))
 
 // Primer uso: un catálogo sin ningún registro se llena con lo que ya existe en la app
 export function useLlenarCatalogo(col: ColeccionCatalogo, cat: { vacio: boolean } | undefined, valores: string[] | undefined) {

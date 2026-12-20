@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { AuthContext } from '../auth/context'
 import { NegocioContext } from '../negocio/context'
@@ -19,9 +20,11 @@ const { default: ConfigPage } = await import('./ConfigPage')
 
 const ver = () =>
   render(
-    <AuthContext value={{ uid: 'u1' } as never}>
-      <NegocioContext value={{ id: 'n1', nombre: 'N', propietarioUid: 'u1', miembroUids: ['u1'] }}><ConfigPage /></NegocioContext>
-    </AuthContext>,
+    <MemoryRouter>
+      <AuthContext value={{ uid: 'u1' } as never}>
+        <NegocioContext value={{ id: 'n1', nombre: 'N', propietarioUid: 'u1', miembroUids: ['u1'] }}><ConfigPage /></NegocioContext>
+      </AuthContext>
+    </MemoryRouter>,
   )
 
 async function guardarConImpresora(monto: string) {

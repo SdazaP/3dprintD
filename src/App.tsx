@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import CotizacionesPage from './cotizaciones/CotizacionesPage'
 import CotizacionPage from './cotizaciones/CotizacionPage'
+import CatalogosPage from './catalogo/CatalogosPage'
 import EditarCotizacionPage from './cotizaciones/EditarCotizacionPage'
 import InversionesPage from './inversiones/InversionesPage'
 import PiezaPage from './piezas/PiezaPage'
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="inversiones" element={<InversionesPage />} />
         <Route path="filamentos" element={<FilamentosPage />} />
         <Route path="config" element={<ConfigPage />} />
+        <Route path="catalogos" element={<CatalogosPage />} />
       </Route>
     </Routes>
   )

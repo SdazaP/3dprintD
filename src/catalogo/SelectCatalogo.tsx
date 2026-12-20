@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNegocio } from '../negocio/context'
-import { agregarACatalogo, idCatalogo, type ColeccionCatalogo, type Opcion } from './useCatalogo'
+import { agregarACatalogo, buscarOpcion, idCatalogo, type ColeccionCatalogo, type Opcion } from './useCatalogo'
 
 const NUEVO = '\u0000nuevo'
 
@@ -26,7 +26,7 @@ export default function SelectCatalogo({ etiqueta, col, opciones, valor, onCambi
     const nombre = (nuevo ?? '').trim()
     if (!idCatalogo(nombre)) return
     setError('')
-    const existente = opciones.find((o) => o.id === idCatalogo(nombre))
+    const existente = buscarOpcion(opciones, nombre)
     try {
       if (!existente) await agregarACatalogo(id, col, [nombre])
       onCambio(existente?.nombre ?? nombre)

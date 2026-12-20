@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { addDoc, collection, doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useState } from 'react'
 import { useAuth } from '../auth/context'
@@ -19,6 +20,10 @@ export default function ConfigPage() {
       <TituloPagina titulo="Configuración" subtitulo="La tarifa de luz y los parámetros con los que cotizas." />
       <TarifaLuz cp={config.cp} tarifa={tarifa} />
       <Parametros inicial={config} />
+      <Link to="/catalogos" className="fila flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-white px-5 py-4">
+        <span><span className="block font-semibold">Catálogos</span><span className="text-sm text-zinc-600">Marcas, materiales y clientes de las listas</span></span>
+        <span aria-hidden="true" className="text-zinc-600">›</span>
+      </Link>
     </div>
   )
 }
