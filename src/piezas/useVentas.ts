@@ -1,0 +1,39 @@
+import { collection, onSnapshot, Timestamp } from 'firebase/firestore'
+import { useEffect, useState } from 'react'
+import { db } from '../firebase'
+import { useNegocio } from '../negocio/context'
+
+export type Venta = {
+  id: string
+  piezaId: string
+  proyecto: string
+  fecha: string
+  cobradoCents: number
+  netoCents: number
+  gananciaRealCents: number
+  uid?: string
+  creado: Date
+  duplicadoRevisado?: boolean
+}
+
+// Solo las vigentes: una venta anulada queda archivada (eliminado) y no cuenta en el balance
+export function useVentas() {
+  const { id } = useNegocio()
+  const [lista, setLista] = useState<Venta[] | undefined>()
+  useEffect(
+    () =>
+      onSnapshot(collection(db, 'negocios', id, 'ventas'), (s) =>
+        setLista(
+          s.docs
+            .map((d) => {
+              const x = d.data({ serverTimestamps: 'estimate' })
+              return { ...x, id: d.id, creado: (x.creado as Timestamp).toDate() } as Venta & { eliminado?: boolean }
+            })
+            .filter((v) => !v.eliminado)
+            .sort((a, b) => a.creado.getTime() - b.creado.getTime()),
+        ),
+      ),
+    [id],
+  )
+  return lista
+}

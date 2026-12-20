@@ -1,0 +1,31 @@
+import { Route, Routes } from 'react-router'
+import CotizacionesPage from './cotizaciones/CotizacionesPage'
+import CotizacionPage from './cotizaciones/CotizacionPage'
+import InversionesPage from './inversiones/InversionesPage'
+import PiezaPage from './piezas/PiezaPage'
+import PiezasPage from './piezas/PiezasPage'
+import FilamentosPage from './filamentos/FilamentosPage'
+import DuplicadosPage from './duplicados/DuplicadosPage'
+import Dashboard from './dashboard/Dashboard'
+import Calculadora from './calculadora/Calculadora'
+import ConfigPage from './config/ConfigPage'
+import AppLayout from './layout/AppLayout'
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="duplicados" element={<DuplicadosPage />} />
+        <Route path="calculadora" element={<Calculadora />} />
+        <Route path="cotizaciones" element={<CotizacionesPage />} />
+        <Route path="cotizaciones/:cotizacionId" element={<CotizacionPage />} />
+        <Route path="piezas" element={<PiezasPage />} />
+        <Route path="piezas/:piezaId" element={<PiezaPage />} />
+        <Route path="inversiones" element={<InversionesPage />} />
+        <Route path="filamentos" element={<FilamentosPage />} />
+        <Route path="config" element={<ConfigPage />} />
+      </Route>
+    </Routes>
+  )
+}

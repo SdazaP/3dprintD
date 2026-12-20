@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-primary: #1d6b45;
+}
+
+/* Estilo "framed-sheet" (taste-skill, semilla 1191899666) con el verde de la marca:
+   un marco verde grisáceo (la cara de la app) sostiene la barra lateral y la superior; el trabajo va en una hoja
+   blanca con borde de 1px y 16px de radio, sin sombras. El verde solo va en los datos, el logo y la acción principal.
+   --chrome: el marco · --frame/--panel: la hoja · --card: tarjetas dentro de la hoja · --active: fila activa del menú */
+:root, :root[data-theme='light'] {
+  color-scheme: light;
+  --page: #edf1ec;
+  --chrome: #edf1ec;
+  --frame: #ffffff;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --raised: #f6f8f5;
+  --active: #e1e8e1;
+  --field: #ffffff;
+  --line: #e3e8e2;
+  --edge: #dfe5de;
+  --control: #cfd6ce;
+  --track: #eef2ed;
+  --ink: #131815;
+  --muted: #59625b;
+  --green: #1d6b45;
+  --green-deep: #13502f;
+  --green-mid: #2e8b5c;
+  --green-soft: #9fd4b6;
+  --green-pale: #c7e3d2;
+  --on-green: #ffffff;
+  --pos: #1d6b45;
+  --neg: #b42318;
+  --neg-bg: #ffedea;
+  --pos-bg: #dcf2e4;
+  --warn-bg: #fffbeb;
+  --warn-ink: #92400e;
+  --hatch: rgba(19, 24, 21, 0.3);
+  --bar-now: #1d6b45;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0b0d0c;
+  --chrome: #0b0d0c;
+  --frame: #121513;
+  --panel: #121513;
+  --card: #171b18;
+  --raised: #1c211d;
+  --active: #1f2621;
+  --field: #1c211d;
+  --line: #252b27;
+  --edge: #232925;
+  --control: #3a433c;
+  --track: #222824;
+  --ink: #f0f3f0;
+  --muted: #a6b0a8;
+  --green: #4bb37d;
+  --green-deep: #1c5a3a;
+  --green-mid: #2f8a5c;
+  --green-soft: #7fd3a5;
+  --green-pale: #2a4a37;
+  --on-green: #ffffff;
+  --pos: #6fcf9a;
+  --neg: #ff9a8f;
+  --neg-bg: #33201e;
+  --pos-bg: #17301f;
+  --warn-bg: #2e2715;
+  --warn-ink: #f3c879;
+  --hatch: rgba(240, 243, 240, 0.32);
+  --bar-now: #6fcf9a;
+}
+
+html { background: var(--page); }
+body { min-height: 100dvh; color: var(--ink); background: var(--page); font-feature-settings: 'tnum' 1; -webkit-tap-highlight-color: transparent; }
+::selection { background: var(--green-soft); color: #0f3f28; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* Los componentes usan clases de Tailwind; aquí se les da el tema (sin capa, así que ganan a las utilidades) */
+/* Tarjetas: blancas con borde de 1px, 16px de radio, sin sombra (el diálogo flota y es lo único con sombra) */
+.bg-white { background: var(--card); border: 1px solid var(--line); }
+[role='alertdialog'] .bg-white { background: var(--card); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.35); }
+.shadow { box-shadow: none; }
+.rounded-3xl, .rounded-2xl { border-radius: 1rem; }
+div.rounded-xl, section.rounded-xl, p.rounded-xl, li.rounded-xl { border-radius: 0.75rem; }
+button.rounded-xl, a.rounded-xl, button.rounded-2xl { border-radius: 999px; }
+input, select, textarea { background: var(--field); color: var(--ink); font-size: 1rem; border-radius: 0.625rem; }
+input::placeholder { color: var(--muted); }
+input.border-zinc-300, select.border-zinc-300, textarea.border-zinc-300 { border-color: var(--control); }
+input:focus, select:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent); }
+
+.text-zinc-500, .text-zinc-600 { color: var(--muted); }
+.text-zinc-800 { color: var(--ink); }
+.border-zinc-200, .border-zinc-300 { border-color: var(--line); }
+.bg-zinc-200 { background: var(--track); }
+
+button, a { transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s, color 0.2s, opacity 0.2s; }
+button { cursor: pointer; }
+button:active:not(:disabled), a.rounded-full:active { transform: scale(0.97); }
+button:disabled { cursor: not-allowed; }
+.bg-primary { background: var(--green); color: var(--on-green); font-weight: 600; }
+.bg-primary:hover:not(:disabled) { background: var(--green-deep); }
+:root[data-theme='dark'] .bg-primary:hover:not(:disabled) { background: var(--green-mid); }
+.text-primary { color: var(--green); }
+.border-primary { border-color: var(--green); }
+/* Botón secundario: contorno neutro y texto en tinta; el verde queda para la acción principal */
+button.border.border-zinc-300, a.border.border-zinc-300 { border-color: var(--control); color: var(--ink); font-weight: 600; background: var(--card); }
+button.border.border-zinc-300:hover:not(:disabled), a.border.border-zinc-300:hover { background: var(--raised); }
+
+.text-red-700, .text-red-800, .text-red-900 { color: var(--neg); }
+.text-green-800, .text-green-900 { color: var(--pos); }
+.bg-red-100 { background: var(--neg-bg); }
+.bg-green-100 { background: var(--pos-bg); }
+.bg-amber-100, .bg-amber-50 { background: var(--warn-bg); }
+.text-amber-900 { color: var(--warn-ink); }
+.border-amber-300 { border-color: color-mix(in srgb, var(--warn-ink) 40%, transparent); }
+.bg-red-700 { background: #b42318; color: #fff; }
+.border-red-700 { border-color: var(--neg); }
+button.border.border-red-700 { color: var(--neg); }
+
+/* Tarjeta verde plana: una por pantalla, para la cifra que responde la pregunta de la pantalla */
+.tarjeta-oscura { color: var(--on-green); background: var(--green); border: 0; }
+:root[data-theme='dark'] .tarjeta-oscura { background: var(--green-deep); }
+.tarjeta-oscura .mudo, .tarjeta-oscura .text-zinc-500, .tarjeta-oscura .text-zinc-600 { color: rgba(255, 255, 255, 0.86); }
+.tarjeta-oscura .text-red-700 { color: #fff; }
+.tarjeta-oscura .text-green-800, .tarjeta-oscura .text-green-900 { color: #c9f2da; }
+.tarjeta-oscura .barra { background: rgba(255, 255, 255, 0.2); }
+.tarjeta-oscura input { background: rgba(255, 255, 255, 0.12); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+.tarjeta-oscura .bg-primary { background: #fff; color: var(--green-deep); }
+.tarjeta-oscura .bg-primary:hover:not(:disabled) { background: #e8f5ee; }
+.tarjeta-oscura button.border.border-zinc-300 { border-color: rgba(255, 255, 255, 0.6); color: #fff; }
+.tarjeta-oscura .pill { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+.numeral { font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; flex: none; white-space: nowrap; border-radius: 999px; padding: 0.125rem 0.625rem; font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; }
+/* Rayado: marca de "proyectado" o "falta" en las gráficas, no un fondo */
+.rayado { background: repeating-linear-gradient(-45deg, var(--hatch) 0 2px, transparent 2px 7px); } /* taste-skill-ignore */
+
+/* Filas de lista */
+.fila { transition: background-color 0.2s; }
+.fila:hover { background: var(--raised); }
+li + li > .fila { border-top: 1px solid var(--line); border-radius: 0; }
+
+/* Páginas de formularios y listas: cada bloque de primer nivel es una tarjeta */
+main > form:not(.bg-white), main > section:not(.bg-white):not(.tarjeta-oscura), main > div > form:not(.bg-white), main > div > section:not(.bg-white):not(.tarjeta-oscura):not(.sin-tarjeta) {
+  background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1.25rem;
+}
+main > form, main > section { margin-bottom: 1rem; }
+
+.sin-barra { scrollbar-width: none; }
+.sin-barra::-webkit-scrollbar { display: none; }
+
+/* Títulos de pantalla: 24px en celular, 28px en computadora (pantallas de trabajo, no de portada) */
+.titulo-pantalla { font-size: 1.5rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; }
+@media (min-width: 1024px) { .titulo-pantalla { font-size: 1.75rem; } }
+
+@media print {
+  body, html { background: #fff !important; color: #000; }
+  .tarjeta-oscura { background: #fff; color: #000; border: 1px solid #000; }
+  .tarjeta-oscura .mudo { color: #333; }
+  .bg-white { background: #fff; }
+  .barra { background: #ddd; }
+  .barra span { background: #000 !important; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

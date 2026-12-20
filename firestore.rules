@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esMiembro(negocio) {
+      return request.auth != null
+        && request.auth.uid in get(/databases/$(database)/documents/negocios/$(negocio)).data.miembroUids;
+    }
+
+    match /negocios/{negocio} {
+      // Cada usuario solo ve el negocio del que es miembro (la consulta filtra por miembroUids)
+      allow read: if request.auth != null && request.auth.uid in resource.data.miembroUids;
+      // Crear el propio negocio: el creador es dueño y único miembro
+      allow create: if request.auth != null
+        && request.resource.data.propietarioUid == request.auth.uid
+        && request.resource.data.miembroUids == [request.auth.uid];
+      // Solo el dueño cambia miembros; el dueño no puede cambiar
+      allow update: if request.auth != null
+        && request.auth.uid == resource.data.propietarioUid
+        && request.resource.data.propietarioUid == resource.data.propietarioUid
+        && request.auth.uid in request.resource.data.miembroUids;
+      allow delete: if false;
+
+      // Registro de auditoría: se crea y se lee; nunca se edita ni se borra
+      match /auditoria/{id} {
+        allow read: if esMiembro(negocio);
+        allow create: if esMiembro(negocio) && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if false;
+      }
+
+      // Todo lo demás (filamentos, cotizaciones, piezas, ventas...): nada se borra, se archiva.
+      // Excluye auditoria: las reglas se suman (OR), y esta comodín la volvería editable.
+      match /{coleccion}/{id} {
+        allow read, create, update: if coleccion != 'auditoria' && esMiembro(negocio);
+        allow delete: if false;
+      }
+    }
+  }
+}

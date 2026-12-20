@@ -1,0 +1,165 @@
+import { doc, onSnapshot } from 'firebase/firestore'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useAuth } from '../auth/context'
+import { archivar } from '../auditoria/archivar'
+import ConfirmarArchivado from '../auditoria/ConfirmarArchivado'
+import CampoNumero from '../config/CampoNumero'
+import { useConfig } from '../config/useConfig'
+import { db } from '../firebase'
+import { formatMXN } from '../lib/money'
+import EncabezadoDetalle from '../layout/EncabezadoDetalle'
+import { useNegocio } from '../negocio/context'
+import { anularVenta } from './anularVenta'
+import { calcularVenta, type Pieza } from './tipos'
+import { usePiezas } from './usePiezas'
+import { vender } from './vender'
+
+type Venta = { id: string; piezaId: string; cobradoCents: number; netoCents: number; gananciaRealCents: number; fecha: string; incluyeIva: boolean }
+
+export default function PiezaPage() {
+  const { piezaId } = useParams()
+  const lista = usePiezas()
+  const { config } = useConfig()
+  const negocio = useNegocio()
+  const [venta, setVenta] = useState<Venta | null>(null)
+
+  const pieza = lista?.find((p) => p.id === piezaId)
+  useEffect(() => {
+    if (!pieza?.ventaId) return
+    return onSnapshot(doc(db, 'negocios', negocio.id, 'ventas', pieza.ventaId), (d) => setVenta(d.exists() ? ({ id: d.id, ...d.data() } as Venta) : null))
+  }, [negocio.id, pieza?.ventaId])
+
+  if (!lista || !config) return null
+  if (!pieza) return <p className="text-sm">No se encontró la pieza. <Link to="/piezas" className="underline">Volver</Link></p>
+  return <Detalle pieza={pieza} venta={pieza.ventaId ? venta : null} ivaPct={config.ivaPct} />
+}
+
+function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; ivaPct: number }) {
+  const negocio = useNegocio()
+  const user = useAuth()!
+  const navigate = useNavigate()
+  const [confirmando, setConfirmando] = useState(false)
+  const [anulando, setAnulando] = useState(false)
+  const [error, setError] = useState('')
+
+  async function anular(motivo: string) {
+    if (!venta) return
+    setError('')
+    try {
+      const { id, ...antes } = venta
+      await anularVenta(negocio.id, pieza.id, id, antes, motivo, { uid: user.uid, email: user.email })
+      setAnulando(false)
+    } catch {
+      setError('No se pudo anular la venta. Intenta de nuevo.')
+    }
+  }
+
+  async function archivarPieza(motivo: string) {
+    setError('')
+    try {
+      const { id, creado, ...antes } = pieza
+      await archivar(negocio.id, 'piezas', id, { ...antes, creado: creado.toISOString() }, motivo, { uid: user.uid, email: user.email })
+      navigate('/piezas')
+    } catch {
+      setError('No se pudo archivar. Intenta de nuevo.')
+    }
+  }
+
+  const gananciaCot = pieza.gananciaCotizadaCents
+  return (
+    <div className="pb-10">
+      <EncabezadoDetalle
+        volver="/piezas"
+        volverTexto="Piezas"
+        titulo={pieza.proyecto}
+        datos={[pieza.cliente, `Fabricada ${pieza.creado.toLocaleDateString('es-MX')}`, `${pieza.cantidad} pieza${pieza.cantidad === 1 ? '' : 's'}`, `merma ${pieza.mermaGramos} g`].filter(Boolean).join(' · ')}
+        estado={pieza.estado === 'vendida' ? <span className="pill bg-green-100 text-green-900">Vendida</span> : <span className="pill bg-amber-100 text-amber-900">Por vender</span>}
+      >
+        {pieza.estado === 'vendida' && venta && <button type="button" onClick={() => setAnulando(true)} className="min-h-12 rounded-xl border border-red-700 px-5 text-sm">Anular venta</button>}
+        {pieza.estado === 'fabricada' && <button type="button" onClick={() => setConfirmando(true)} className="min-h-12 rounded-xl border border-red-700 px-5 text-sm">Archivar</button>}
+      </EncabezadoDetalle>
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="flex flex-col gap-4">
+
+      {venta && (
+        <section aria-label="Ganancia real" className="tarjeta-oscura flex flex-col gap-3 rounded-2xl p-6">
+          <p className="text-base font-semibold">Ganancia real</p>
+          <p className={`numeral text-[2.25rem] ${venta.gananciaRealCents < 0 ? 'text-red-700' : ''}`}>{formatMXN(venta.gananciaRealCents)}</p>
+          {gananciaCot !== undefined && (
+            <p className="text-base font-medium">
+              {venta.gananciaRealCents === gananciaCot ? 'Igual que lo cotizado' : `${formatMXN(Math.abs(venta.gananciaRealCents - gananciaCot))} ${venta.gananciaRealCents > gananciaCot ? 'más' : 'menos'} que los ${formatMXN(gananciaCot)} cotizados`}
+            </p>
+          )}
+        </section>
+      )}
+
+      {pieza.estado === 'fabricada' && <VenderForm pieza={pieza} ivaPct={ivaPct} />}
+      </div>
+
+      <section className="rounded-3xl bg-white p-5">
+        <h3 className="mb-3 text-lg font-semibold">Cotizado vs real</h3>
+        <dl className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-2 text-sm">
+          <dt />
+          <dd className="text-right text-zinc-500">Cotizado</dd>
+          <dd className="text-right text-zinc-500">Real</dd>
+          <dt>Costo</dt>
+          <dd className="text-right">{formatMXN(pieza.costoCotizadoCents)}</dd>
+          <dd className="text-right">{formatMXN(pieza.costoRealCents)}</dd>
+          <dt>Precio sin IVA</dt>
+          <dd className="text-right">{pieza.precioBaseCotizadoCents === undefined ? '—' : formatMXN(pieza.precioBaseCotizadoCents)}</dd>
+          <dd className="text-right">{venta ? formatMXN(venta.netoCents) : '—'}</dd>
+          <dt className="font-medium">Ganancia</dt>
+          <dd className="text-right font-medium">{gananciaCot === undefined ? '—' : formatMXN(gananciaCot)}</dd>
+          <dd className="text-right font-medium" data-testid="ganancia-real">{venta ? formatMXN(venta.gananciaRealCents) : '—'}</dd>
+        </dl>
+        {venta && <p className="mt-2 text-sm text-zinc-600">Vendida el {venta.fecha}: cobraste {formatMXN(venta.cobradoCents)}{venta.incluyeIva ? ' (con IVA)' : ' (sin IVA)'}.</p>}
+      </section>
+      </div>
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {anulando && <ConfirmarArchivado titulo="¿Anular esta venta?" boton="Anular venta" onConfirmar={anular} onCancelar={() => setAnulando(false)} />}
+      {confirmando && <ConfirmarArchivado titulo={`¿Archivar la pieza "${pieza.proyecto}"?`} onConfirmar={archivarPieza} onCancelar={() => setConfirmando(false)} />}
+    </div>
+  )
+}
+
+function VenderForm({ pieza, ivaPct }: { pieza: Pieza; ivaPct: number }) {
+  const negocio = useNegocio()
+  const user = useAuth()!
+  const [cobrado, setCobrado] = useState(pieza.precioCotizadoCents)
+  const [incluyeIva, setIncluyeIva] = useState(true)
+  const [fecha, setFecha] = useState(() => new Date().toLocaleDateString('en-CA')) // AAAA-MM-DD en hora local
+  const [cliente, setCliente] = useState(pieza.cliente)
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const previa = calcularVenta(cobrado, incluyeIva, ivaPct, pieza.costoRealCents)
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault()
+    if (cobrado <= 0) return
+    setError('')
+    setEnviando(true)
+    try {
+      await vender(negocio.id, pieza, { cobradoCents: cobrado, incluyeIva, ivaPct, fecha, cliente: cliente.trim() }, user.uid)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo registrar la venta.')
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} className="flex flex-col gap-3 rounded-3xl bg-white p-5">
+      <h3 className="text-lg font-semibold">Registrar venta</h3>
+      <div className="grid grid-cols-2 gap-3">
+        <CampoNumero etiqueta="Cobrado" unidad="$" dinero valor={cobrado} onCambio={setCobrado} />
+        <label className="flex flex-col gap-1 text-sm">Fecha<input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
+        <label className="col-span-2 flex flex-col gap-1 text-sm">Cliente<input value={cliente} onChange={(e) => setCliente(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5 accent-[var(--green)]" checked={incluyeIva} onChange={(e) => setIncluyeIva(e.target.checked)} />Lo cobrado incluye IVA ({ivaPct} %)</label>
+      <p className="rounded-2xl bg-[var(--pos-bg)] px-4 py-3 text-sm text-zinc-600">Ganancia real: <strong className="text-base text-[var(--green)]" data-testid="ganancia-previa">{formatMXN(previa.gananciaRealCents)}</strong> (neto {formatMXN(previa.netoCents)} − costo {formatMXN(pieza.costoRealCents)})</p>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <button disabled={enviando || cobrado <= 0 || !fecha} className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50">Registrar venta</button>
+    </form>
+  )
+}

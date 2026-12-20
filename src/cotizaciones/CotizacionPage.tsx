@@ -1,0 +1,104 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useAuth } from '../auth/context'
+import { archivar } from '../auditoria/archivar'
+import ConfirmarArchivado from '../auditoria/ConfirmarArchivado'
+import Resultado from '../calculadora/Resultado'
+import { useFilamentos } from '../filamentos/useFilamentos'
+import FabricarForm from '../piezas/FabricarForm'
+import { fabricar } from '../piezas/fabricar'
+import EncabezadoDetalle from '../layout/EncabezadoDetalle'
+import { formatMXN } from '../lib/money'
+import { useNegocio } from '../negocio/context'
+import { useCotizaciones } from './useCotizaciones'
+
+export default function CotizacionPage() {
+  const { cotizacionId } = useParams()
+  const lista = useCotizaciones()
+  const negocio = useNegocio()
+  const user = useAuth()!
+  const navigate = useNavigate()
+  const filamentos = useFilamentos()
+  const [fabricando, setFabricando] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
+  const [error, setError] = useState('')
+  if (!lista || !filamentos) return null
+  const c = lista.find((x) => x.id === cotizacionId)
+  if (!c) return <p className="text-sm">No se encontró la cotización. <Link to="/cotizaciones" className="underline">Volver al historial</Link></p>
+
+  async function confirmar(motivo: string) {
+    if (!c) return
+    setError('')
+    try {
+      const { id, creado, ...antes } = c
+      await archivar(negocio.id, 'cotizaciones', id, { ...antes, creado: creado.toISOString() }, motivo, { uid: user.uid, email: user.email })
+      navigate('/cotizaciones')
+    } catch {
+      setError('No se pudo archivar. Intenta de nuevo.')
+    }
+  }
+
+  const datos = [c.cliente, c.creado.toLocaleDateString('es-MX'), `${c.piezas} pieza${c.piezas === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
+  const e = c.entrada
+  const gramos = e.materiales.reduce((t, m) => t + m.gramos, 0)
+  return (
+    <div className="pb-10">
+      <p className="hidden text-sm text-zinc-600 print:block">{negocio.nombre}</p>
+      <EncabezadoDetalle
+        volver="/cotizaciones"
+        volverTexto="Cotizaciones"
+        titulo={c.proyecto}
+        datos={datos}
+        estado={c.estado === 'fabricada' ? <span className="pill bg-green-100 text-green-900">Fabricada</span> : <span className="pill bg-amber-100 text-amber-900">Por fabricar</span>}
+      >
+        <button type="button" onClick={() => window.print()} className="min-h-12 rounded-xl border border-zinc-300 px-5 text-sm">Imprimir / guardar PDF</button>
+      </EncabezadoDetalle>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <Resultado d={c.desglose} margenPct={e.margenPct} ivaPct={e.ivaPct} piezas={c.piezas} />
+        <div className="flex flex-col gap-4 print:hidden">
+          {fabricando ? (
+            <FabricarForm
+              cot={c}
+              filamentos={filamentos}
+              onCancelar={() => setFabricando(false)}
+              onConfirmar={async (usos) => {
+                await fabricar(negocio.id, c, usos, user.uid, filamentos)
+                setFabricando(false)
+              }}
+            />
+          ) : (
+            <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
+              <h3 className="text-lg font-semibold">Siguiente paso</h3>
+              {c.estado === 'cotizada' ? (
+                <>
+                  <p className="text-lg font-semibold leading-snug">Fabricar la pieza</p>
+                  <p className="text-sm text-zinc-600">Al fabricarla se descuenta el filamento del inventario y la pieza queda lista para venderse.</p>
+                  <button type="button" onClick={() => setFabricando(true)} className="min-h-12 rounded-xl bg-primary px-5 text-sm">Registrar fabricación</button>
+                </>
+              ) : (
+                <>
+                  <p className="text-lg font-semibold leading-snug">Ya se fabricó</p>
+                  <p className="text-sm text-zinc-600">Registra la venta desde la pieza para medir la ganancia real.</p>
+                  <Link to={c.piezaId ? `/piezas/${c.piezaId}` : '/piezas'} className="grid min-h-12 place-items-center rounded-full bg-primary px-5 text-sm">Ver la pieza</Link>
+                </>
+              )}
+            </section>
+          )}
+          <section className="flex flex-col gap-2 rounded-3xl bg-white p-5">
+            <h3 className="text-lg font-semibold">Con qué se cotizó</h3>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
+              <dt className="text-zinc-600">Filamento</dt><dd className="text-right font-medium">{gramos} g{e.materiales.length > 1 ? ` · ${e.materiales.length} colores` : ''}</dd>
+              <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{e.horasImpresion} h</dd>
+              <dt className="text-zinc-600">Luz</dt><dd className="text-right font-medium">{formatMXN(e.tarifaKwhCents)}/kWh</dd>
+              <dt className="text-zinc-600">Margen</dt><dd className="text-right font-medium">{e.margenPct} %</dd>
+            </dl>
+          </section>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <button type="button" onClick={() => setConfirmando(true)} className="min-h-11 self-start rounded-full px-2 text-sm text-red-700 underline">Archivar cotización</button>
+        </div>
+      </div>
+      {confirmando && <ConfirmarArchivado titulo={`¿Archivar la cotización "${c.proyecto}"?`} onConfirmar={confirmar} onCancelar={() => setConfirmando(false)} />}
+    </div>
+  )
+}

@@ -1,0 +1,38 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { expect, test, vi } from 'vitest'
+import type { Pieza } from './tipos'
+
+const piezas: Pieza[] = Array.from({ length: 25 }, (_, i) => ({
+  id: `p${i}`, cotizacionId: 'c', proyecto: i === 3 ? 'Dragón' : `Pieza ${i}`, cliente: i === 3 ? 'Juan' : '', cantidad: 1, usos: [], mermaGramos: 0,
+  precioCotizadoCents: 11600, costoCotizadoCents: 5000, costoRealCents: 5500, gananciaCotizadaCents: i === 3 ? undefined : 5000,
+  gananciaRealCents: 4500, estado: i === 0 ? 'vendida' : 'fabricada', creado: new Date('2026-12-19'),
+}))
+vi.mock('./usePiezas', () => ({ usePiezas: () => piezas }))
+const { default: PiezasPage } = await import('./PiezasPage')
+const ver = () => render(<MemoryRouter><PiezasPage /></MemoryRouter>)
+
+test('pagina de 20 en 20', async () => {
+  ver()
+  expect(screen.getAllByRole('link')).toHaveLength(20)
+  await userEvent.click(screen.getByRole('button', { name: /Mostrar más \(5\)/ }))
+  expect(screen.getAllByRole('link')).toHaveLength(25)
+})
+
+test('busca por texto y filtra por estado', async () => {
+  ver()
+  await userEvent.type(screen.getByLabelText('Buscar por proyecto o cliente'), 'dragon')
+  expect(screen.getAllByRole('link')).toHaveLength(1)
+  expect(screen.getByText('1 de 25 piezas')).toBeInTheDocument()
+  await userEvent.clear(screen.getByLabelText('Buscar por proyecto o cliente'))
+  await userEvent.selectOptions(screen.getByLabelText('Estado'), 'vendida')
+  expect(screen.getAllByRole('link')).toHaveLength(1)
+  expect(screen.getByText(/Ganancia real/)).toBeInTheDocument()
+})
+
+test('sin coincidencias avisa', async () => {
+  ver()
+  await userEvent.type(screen.getByLabelText('Buscar por proyecto o cliente'), 'zzz')
+  expect(screen.getByText('Ninguna pieza coincide con la búsqueda.')).toBeInTheDocument()
+})
