@@ -8,6 +8,7 @@ import { useFilamentos } from '../filamentos/useFilamentos'
 import FabricarForm from '../piezas/FabricarForm'
 import { fabricar } from '../piezas/fabricar'
 import EncabezadoDetalle from '../layout/EncabezadoDetalle'
+import { formatHoras } from '../lib/duracion'
 import { formatMXN } from '../lib/money'
 import { useNegocio } from '../negocio/context'
 import { useCotizaciones } from './useCotizaciones'
@@ -90,7 +91,7 @@ export default function CotizacionPage() {
             <h3 className="text-lg font-semibold">Con qué se cotizó</h3>
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
               <dt className="text-zinc-600">Filamento</dt><dd className="text-right font-medium">{gramos} g{e.materiales.length > 1 ? ` · ${e.materiales.length} colores` : ''}</dd>
-              <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{e.horasImpresion} h</dd>
+              <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{formatHoras(e.horasImpresion)}</dd>
               <dt className="text-zinc-600">Luz</dt><dd className="text-right font-medium">{formatMXN(e.tarifaKwhCents)}/kWh</dd>
               <dt className="text-zinc-600">Margen</dt><dd className="text-right font-medium">{e.margenPct} %</dd>
             </dl>

@@ -2,6 +2,7 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/context'
+import CampoDuracion from '../config/CampoDuracion'
 import CampoNumero from '../config/CampoNumero'
 import { TARIFA_INICIAL_CENTS, type ConfigNegocio } from '../config/tipos'
 import { useConfig } from '../config/useConfig'
@@ -164,7 +165,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
       <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">Tiempo</h2>
         <div className="grid grid-cols-2 gap-3">
-          <CampoNumero etiqueta="Impresión" unidad="hrs" valor={horas} onCambio={setHoras} />
+          <CampoDuracion etiqueta="Impresión" valor={horas} onCambio={setHoras} />
           <CampoNumero etiqueta="Post-procesado" unidad="min" valor={post} onCambio={setPost} />
           <CampoNumero etiqueta="Empaque" unidad="min" valor={empaqueMin} onCambio={setEmpaqueMin} />
           <CampoNumero etiqueta="Soporte al cliente" unidad="min" valor={soporte} onCambio={setSoporte} />

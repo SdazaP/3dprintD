@@ -12,6 +12,7 @@ import { db } from '../firebase'
 import { nombreFilamento } from '../filamentos/tipos'
 import { useFilamentos } from '../filamentos/useFilamentos'
 import { type Cotizacion, useCotizaciones } from '../cotizaciones/useCotizaciones'
+import { formatHoras } from '../lib/duracion'
 import { formatMXN } from '../lib/money'
 import EncabezadoDetalle from '../layout/EncabezadoDetalle'
 import { useNegocio } from '../negocio/context'
@@ -150,7 +151,7 @@ function SeccionCotizacion({ cot }: { cot: Cotizacion | null | undefined }) {
         <>
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
             <dt className="text-zinc-600">Fecha</dt><dd className="text-right font-medium">{cot.creado.toLocaleDateString('es-MX')}</dd>
-            <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{cot.entrada.horasImpresion} h</dd>
+            <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{formatHoras(cot.entrada.horasImpresion)}</dd>
             <dt className="text-zinc-600">Luz</dt><dd className="text-right font-medium">{formatMXN(cot.entrada.tarifaKwhCents)}/kWh</dd>
             <dt className="text-zinc-600">Margen</dt><dd className="text-right font-medium">{cot.entrada.margenPct} %</dd>
             <dt className="text-zinc-600">Precio por pieza</dt><dd className="text-right font-medium">{formatMXN(cot.desglose.total)}</dd>

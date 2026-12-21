@@ -108,3 +108,14 @@ test('el cliente se elige del catálogo y es opcional', async () => {
   await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
   expect(addDoc).toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Llavero', cliente: 'Juan' }))
 })
+
+test('2 h 30 min de impresión cuestan lo mismo que 2.5 h', async () => {
+  ver()
+  await userEvent.clear(screen.getByLabelText('Horas'))
+  await userEvent.type(screen.getByLabelText('Horas'), '2')
+  await userEvent.clear(screen.getByLabelText('Minutos'))
+  await userEvent.type(screen.getByLabelText('Minutos'), '30')
+  const esperado = cotizar({ ...CONFIG_INICIAL, materiales: [{ gramos: 0, carreteCents: 0, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 2.5, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, empaqueCents: 0, margenPct: CONFIG_INICIAL.margenPct } as never).electricidad
+  expect(esperado).toBeGreaterThan(0)
+  expect(screen.getByText('Electricidad').parentElement!.textContent).toContain((esperado / 100).toFixed(2))
+})
