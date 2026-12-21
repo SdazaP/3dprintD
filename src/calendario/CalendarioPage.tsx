@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { formatMXN } from '../lib/money'
+import { formatKwh } from '../piezas/energia'
 import Icono from '../layout/Icono'
 import TituloPagina from '../layout/TituloPagina'
-import { compactMXN, diaLocal, fechaLarga, gananciaPorDia, monthGrid, nombreMes, ORDEN_TIPOS, porDia, resumenMes, sumarMes, TIPOS, tituloMes, type Evento, type TipoEvento } from './calendario'
+import { compactMXN, diaLocal, fechaLarga, COLOR_FILTRO, FILTROS, gananciaPorDia, luzMes, monthGrid, NOMBRE_FILTRO, nombreMes, ORDEN_TIPOS, porDia, resumenMes, sumarMes, TIPOS, tituloMes, type Evento, type Filtro } from './calendario'
 import { useEventos } from './useEventos'
 
 const SEMANA = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
@@ -25,11 +26,11 @@ export default function CalendarioPage() {
   const mes = /^\d{4}-\d{2}$/.test(pedido) && pedido <= mesActual ? pedido : mesActual
   const [elegido, setElegido] = useState('')
   // Sin ?tipos= se ven todos; ?tipos= vacío es "ninguno"
-  const activos = params.has('tipos') ? ORDEN_TIPOS.filter((t) => params.get('tipos')!.split(',').includes(t)) : ORDEN_TIPOS
-  const alternar = (t: TipoEvento) => {
-    const siguientes = activos.includes(t) ? activos.filter((x) => x !== t) : ORDEN_TIPOS.filter((x) => x === t || activos.includes(x))
+  const activos = params.has('tipos') ? FILTROS.filter((t) => params.get('tipos')!.split(',').includes(t)) : FILTROS
+  const alternar = (t: Filtro) => {
+    const siguientes = activos.includes(t) ? activos.filter((x) => x !== t) : FILTROS.filter((x) => x === t || activos.includes(x))
     const p = new URLSearchParams(params)
-    if (siguientes.length === ORDEN_TIPOS.length) p.delete('tipos')
+    if (siguientes.length === FILTROS.length) p.delete('tipos')
     else p.set('tipos', siguientes.join(','))
     setParams(p, { replace: true })
   }
@@ -50,6 +51,7 @@ export default function CalendarioPage() {
   const ganancias = gananciaPorDia(delMes)
   const max = Math.max(1, ...Object.values(ganancias))
   const r = resumenMes(delMes)
+  const luz = luzMes(todosDelMes)
 
   return (
     <>
@@ -76,12 +78,12 @@ export default function CalendarioPage() {
           ) : (
             <>
               <div role="group" aria-label="Mostrar" className="mt-2 flex flex-wrap justify-center gap-2">
-                {ORDEN_TIPOS.map((t) => {
+                {FILTROS.map((t) => {
                   const on = activos.includes(t)
                   return (
                     <button key={t} type="button" aria-pressed={on} onClick={() => alternar(t)} className={`flex min-h-10 items-center gap-2 rounded-full px-3 text-sm ${on ? 'bg-[var(--active)] font-medium text-[var(--ink)]' : 'text-zinc-600 hover:bg-[var(--active)]'}`}>
-                      <span className="size-2.5 rounded-full" style={on ? { background: TIPOS[t].color } : { boxShadow: `inset 0 0 0 1.5px ${TIPOS[t].color}` }} aria-hidden="true" />
-                      {TIPOS[t].plural}
+                      <span className="size-2.5 rounded-full" style={on ? { background: COLOR_FILTRO[t] } : { boxShadow: `inset 0 0 0 1.5px ${COLOR_FILTRO[t]}` }} aria-hidden="true" />
+                      {NOMBRE_FILTRO[t]}
                     </button>
                   )
                 })}
@@ -99,6 +101,7 @@ export default function CalendarioPage() {
                   activos.includes('fabricacion') && `${r.fabricadas} fabricada${r.fabricadas === 1 ? '' : 's'}`,
                   activos.includes('cotizacion') && `${r.cotizadas} cotizada${r.cotizadas === 1 ? '' : 's'}`,
                   activos.includes('inversion') && `invertido ${formatMXN(r.invertido)}`,
+                  activos.includes('luz') && `luz ${formatMXN(luz.cents)} (${formatKwh(luz.kwh)})`,
                 ].filter(Boolean).join(' · ')}
               </p>
               <div role="grid" aria-label={`Calendario de ${nombreMes(mes)}`} className="mt-3">
