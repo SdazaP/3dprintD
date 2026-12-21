@@ -3,10 +3,17 @@ import { Link, useSearchParams } from 'react-router'
 import { formatMXN } from '../lib/money'
 import Icono from '../layout/Icono'
 import TituloPagina from '../layout/TituloPagina'
-import { diaLocal, fechaLarga, monthGrid, nombreMes, ORDEN_TIPOS, porDia, sumarMes, TIPOS, tituloMes, type Evento } from './calendario'
+import { compactMXN, diaLocal, fechaLarga, gananciaPorDia, monthGrid, nombreMes, ORDEN_TIPOS, porDia, resumenMes, sumarMes, TIPOS, tituloMes, type Evento } from './calendario'
 import { useEventos } from './useEventos'
 
 const SEMANA = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+
+// Fondo según la ganancia del día, relativo al mejor día del mes; las pérdidas en rojo
+function fondo(ganancia: number | undefined, max: number) {
+  if (ganancia === undefined || ganancia === 0) return undefined
+  if (ganancia < 0) return 'var(--neg-bg)'
+  return `color-mix(in srgb, var(--green) ${Math.round(12 + 30 * (ganancia / max))}%, transparent)`
+}
 
 export default function CalendarioPage() {
   const eventos = useEventos()
@@ -30,6 +37,9 @@ export default function CalendarioPage() {
   const delMes = eventos?.filter((e) => e.fecha.startsWith(mes)) ?? []
   const dias = porDia(delMes)
   const delDia = dias[seleccionado] ?? []
+  const ganancias = gananciaPorDia(delMes)
+  const max = Math.max(1, ...Object.values(ganancias))
+  const r = resumenMes(delMes)
 
   return (
     <>
@@ -55,6 +65,12 @@ export default function CalendarioPage() {
             </div>
           ) : (
             <>
+              <p className="mt-2 text-center text-sm text-zinc-600">
+                {r.ventas === 0 ? `Sin ventas en ${nombreMes(mes)}` : <>{r.ganancia < 0 ? 'Perdiste' : 'Ganaste'} <span className={`text-lg font-semibold tabular-nums ${r.ganancia < 0 ? 'text-red-700' : 'text-[var(--ink)]'}`} data-testid="ganancia-mes">{formatMXN(Math.abs(r.ganancia))}</span> en {nombreMes(mes)}</>}
+              </p>
+              <p className="mt-1 text-center text-xs text-zinc-600 tabular-nums">
+                {[`${r.ventas} venta${r.ventas === 1 ? '' : 's'}`, `${r.fabricadas} fabricada${r.fabricadas === 1 ? '' : 's'}`, `${r.cotizadas} cotizada${r.cotizadas === 1 ? '' : 's'}`, `invertido ${formatMXN(r.invertido)}`].join(' · ')}
+              </p>
               <div role="grid" aria-label={`Calendario de ${nombreMes(mes)}`} className="mt-3">
                 <div role="row" className="grid grid-cols-7 text-center text-xs font-medium text-zinc-600">
                   {SEMANA.map((d, i) => <span key={i} role="columnheader" className="py-1">{d}</span>)}
@@ -64,6 +80,7 @@ export default function CalendarioPage() {
                     {semana.map((dia, i) => {
                       if (!dia) return <span key={`v${i}`} role="gridcell" />
                       const tipos = ORDEN_TIPOS.filter((t) => dias[dia]?.some((e) => e.tipo === t))
+                      const g = ganancias[dia]
                       return (
                         <button
                           key={dia}
@@ -71,10 +88,12 @@ export default function CalendarioPage() {
                           role="gridcell"
                           onClick={() => setElegido(dia)}
                           aria-selected={dia === seleccionado}
-                          aria-label={`${fechaLarga(dia)}, ${tipos.length ? tipos.map((t) => TIPOS[t].plural.toLowerCase()).join(', ') : 'sin registros'}`}
+                          aria-label={`${fechaLarga(dia)}, ${g !== undefined ? `ganancia ${formatMXN(g)}, ` : ''}${tipos.length ? tipos.map((t) => TIPOS[t].plural.toLowerCase()).join(', ') : 'sin registros'}`}
+                          style={{ background: fondo(g, max) }}
                           className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-sm hover:bg-[var(--active)] ${dia === seleccionado ? 'ring-2 ring-[var(--green)]' : ''} ${dia === hoy ? 'font-bold text-[var(--green)]' : ''}`}
                         >
                           <span>{Number(dia.slice(8))}</span>
+                          {g !== undefined && <span className={`text-[10px] font-medium leading-tight tabular-nums ${g < 0 ? 'text-red-700' : ''}`}>{compactMXN(g)}</span>}
                           <span className="flex h-1.5 gap-0.5" aria-hidden="true">
                             {tipos.map((t) => <span key={t} className="size-1.5 rounded-full" style={{ background: TIPOS[t].color }} />)}
                           </span>
@@ -95,7 +114,10 @@ export default function CalendarioPage() {
 
         {eventos && delMes.length > 0 && (
           <section aria-labelledby="dia-elegido" className="rounded-3xl bg-white p-5 lg:sticky lg:top-6">
-            <h2 id="dia-elegido" className="mb-2 text-lg font-semibold">{fechaLarga(seleccionado)}</h2>
+            <h2 id="dia-elegido" className="mb-2 text-lg font-semibold">
+              {fechaLarga(seleccionado)}
+              {ganancias[seleccionado] !== undefined && <> · <span className={`tabular-nums ${ganancias[seleccionado] < 0 ? 'text-red-700' : ''}`}>{formatMXN(ganancias[seleccionado])}</span></>}
+            </h2>
             {delDia.length === 0 ? (
               <p className="text-sm text-zinc-600">Sin registros este día.</p>
             ) : (

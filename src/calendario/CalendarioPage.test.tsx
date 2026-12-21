@@ -7,6 +7,7 @@ import type { Evento } from './calendario'
 const eventos: Evento[] = [
   { id: 'c-c1', tipo: 'cotizacion', fecha: '2026-12-19', titulo: 'Dragón', montoCents: 30000, href: '/cotizaciones/c1' },
   { id: 'v-v1', tipo: 'venta', fecha: '2026-12-19', titulo: 'Llavero', montoCents: 7000, href: '/piezas/p1' },
+  { id: 'v-v2', tipo: 'venta', fecha: '2026-12-02', titulo: 'Maceta', montoCents: -1500, href: '/piezas/p3' },
   { id: 'i-i1', tipo: 'inversion', fecha: '2026-12-02', titulo: 'PLA negro', montoCents: 40000, href: '/inversiones' },
   { id: 'p-p2', tipo: 'fabricacion', fecha: '2026-11-30', titulo: 'Soporte', montoCents: 5000, href: '/piezas/p2' },
 ]
@@ -32,7 +33,7 @@ test('abre el mes actual con el día de hoy y sus registros enlazados', () => {
 
 test('tocar otro día muestra sus registros', async () => {
   ver()
-  await userEvent.click(screen.getByRole('gridcell', { name: /2 de diciembre, inversiones/ }))
+  await userEvent.click(screen.getByRole('gridcell', { name: /2 de diciembre,.*inversiones/ }))
   expect(within(screen.getByRole('region', { name: /2 de diciembre/ })).getByText('PLA negro')).toBeInTheDocument()
 })
 
@@ -48,4 +49,20 @@ test('mes sin registros y meses futuros en la URL', () => {
   expect(screen.getByText('No hay registros en octubre.')).toBeInTheDocument()
   ver('/calendario?mes=2030-01')
   expect(screen.getAllByRole('heading', { name: 'Diciembre 2026' })).toHaveLength(1)
+})
+
+test('muestra la ganancia del mes, de cada día y las pérdidas', async () => {
+  ver()
+  expect(screen.getByTestId('ganancia-mes').textContent).toContain('55.00')
+  expect(screen.getByText('2 ventas · 0 fabricadas · 1 cotizada · invertido $400.00')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /19 de diciembre · \$70\.00/ })).toBeInTheDocument()
+  const perdida = screen.getByRole('gridcell', { name: /2 de diciembre, ganancia -\$15\.00/ })
+  expect(perdida.textContent).toContain('-$15')
+  await userEvent.click(perdida)
+  expect(screen.getByRole('heading', { name: /2 de diciembre · -\$15\.00/ })).toBeInTheDocument()
+})
+
+test('mes con registros pero sin ventas', () => {
+  ver('/calendario?mes=2026-11')
+  expect(screen.getByText('Sin ventas en noviembre')).toBeInTheDocument()
 })

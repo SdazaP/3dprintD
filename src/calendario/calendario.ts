@@ -81,3 +81,16 @@ export function porDia(eventos: Evento[]) {
   }
   return dias
 }
+
+// Ganancia real de las ventas de cada día; solo días con ventas
+export function gananciaPorDia(eventos: Evento[]) {
+  const dias: Record<string, number> = {}
+  for (const e of eventos) if (e.tipo === 'venta') dias[e.fecha] = (dias[e.fecha] ?? 0) + e.montoCents
+  return dias
+}
+
+export function resumenMes(eventos: Evento[]) {
+  const cuantos = (t: TipoEvento) => eventos.filter((e) => e.tipo === t).length
+  const suma = (t: TipoEvento) => eventos.filter((e) => e.tipo === t).reduce((s, e) => s + e.montoCents, 0)
+  return { ganancia: suma('venta'), ventas: cuantos('venta'), fabricadas: cuantos('fabricacion'), cotizadas: cuantos('cotizacion'), invertido: suma('inversion') }
+}

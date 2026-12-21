@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { armarEventos, compactMXN, diaLocal, monthGrid, porDia, sumarMes, tituloMes } from './calendario'
+import { armarEventos, compactMXN, diaLocal, gananciaPorDia, monthGrid, porDia, resumenMes, sumarMes, tituloMes } from './calendario'
 
 test('monthGrid: diciembre 2026 empieza en martes y termina en semana completa', () => {
   const g = monthGrid('2026-12')
@@ -38,4 +38,17 @@ test('armarEventos ubica cada registro en su día y deja fuera inversiones sin f
   expect(dias['2026-12-05'].map((e) => e.tipo)).toEqual(['venta', 'inversion'])
   expect(dias['2026-12-05'][0].href).toBe('/piezas/p1')
   expect(ev).toHaveLength(4)
+})
+
+test('ganancia por día y resumen del mes, con pérdidas', () => {
+  const ev = [
+    { id: '1', tipo: 'venta' as const, fecha: '2026-12-05', titulo: 'a', montoCents: 7000, href: '' },
+    { id: '2', tipo: 'venta' as const, fecha: '2026-12-05', titulo: 'b', montoCents: -2000, href: '' },
+    { id: '3', tipo: 'venta' as const, fecha: '2026-12-06', titulo: 'c', montoCents: -500, href: '' },
+    { id: '4', tipo: 'inversion' as const, fecha: '2026-12-06', titulo: 'd', montoCents: 40000, href: '' },
+    { id: '5', tipo: 'fabricacion' as const, fecha: '2026-12-07', titulo: 'e', montoCents: 900, href: '' },
+  ]
+  expect(gananciaPorDia(ev)).toEqual({ '2026-12-05': 5000, '2026-12-06': -500 })
+  expect(resumenMes(ev)).toEqual({ ganancia: 4500, ventas: 3, fabricadas: 1, cotizadas: 0, invertido: 40000 })
+  expect(resumenMes([])).toMatchObject({ ganancia: 0, ventas: 0 })
 })
