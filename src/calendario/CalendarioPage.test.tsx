@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import type { Evento } from './calendario'
 
@@ -20,7 +20,11 @@ beforeAll(() => {
 })
 afterAll(() => vi.useRealTimers())
 
-const ver = (url = '/calendario') => render(<MemoryRouter initialEntries={[url]}><CalendarioPage /></MemoryRouter>)
+function Ubicacion() {
+  return <output data-testid="url">{useLocation().search}</output>
+}
+const url = () => screen.getByTestId('url').textContent
+const ver = (url = '/calendario') => render(<MemoryRouter initialEntries={[url]}><CalendarioPage /><Ubicacion /></MemoryRouter>)
 
 test('abre el mes actual con el día de hoy y sus registros enlazados', () => {
   ver()
@@ -65,4 +69,25 @@ test('muestra la ganancia del mes, de cada día y las pérdidas', async () => {
 test('mes con registros pero sin ventas', () => {
   ver('/calendario?mes=2026-11')
   expect(screen.getByText('Sin ventas en noviembre')).toBeInTheDocument()
+})
+
+test('filtrar por tipo cambia la lista, el resumen y la ganancia de los días, y queda en la URL', async () => {
+  ver()
+  await userEvent.click(screen.getByRole('button', { name: 'Ventas', pressed: true }))
+  expect(url()).toContain('tipos=cotizacion%2Cfabricacion%2Cinversion')
+  expect(screen.queryByTestId('ganancia-mes')).toBeNull()
+  expect(screen.getByText('0 fabricadas · 1 cotizada · invertido $400.00')).toBeInTheDocument()
+  const dia = screen.getByRole('region', { name: /19 de diciembre/ })
+  expect(within(dia).queryByText('Llavero')).toBeNull()
+  expect(screen.getByRole('gridcell', { name: /^Miércoles, 2 de diciembre/ }).textContent).not.toContain('-$15')
+  await userEvent.click(screen.getByRole('button', { name: 'Ventas', pressed: false }))
+  expect(url()).not.toContain('tipos')
+})
+
+test('el filtro se lee de la URL y sin tipos pide elegir uno', () => {
+  ver('/calendario?tipos=inversion')
+  expect(screen.getByRole('button', { name: 'Inversiones', pressed: true })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Ventas', pressed: false })).toBeInTheDocument()
+  ver('/calendario?tipos=')
+  expect(screen.getByText('Elige al menos un tipo para ver el calendario.')).toBeInTheDocument()
 })

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { formatMXN } from '../lib/money'
 import Icono from '../layout/Icono'
 import TituloPagina from '../layout/TituloPagina'
-import { compactMXN, diaLocal, fechaLarga, gananciaPorDia, monthGrid, nombreMes, ORDEN_TIPOS, porDia, resumenMes, sumarMes, TIPOS, tituloMes, type Evento } from './calendario'
+import { compactMXN, diaLocal, fechaLarga, gananciaPorDia, monthGrid, nombreMes, ORDEN_TIPOS, porDia, resumenMes, sumarMes, TIPOS, tituloMes, type Evento, type TipoEvento } from './calendario'
 import { useEventos } from './useEventos'
 
 const SEMANA = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
@@ -24,6 +24,15 @@ export default function CalendarioPage() {
   const pedido = params.get('mes') ?? ''
   const mes = /^\d{4}-\d{2}$/.test(pedido) && pedido <= mesActual ? pedido : mesActual
   const [elegido, setElegido] = useState('')
+  // Sin ?tipos= se ven todos; ?tipos= vacío es "ninguno"
+  const activos = params.has('tipos') ? ORDEN_TIPOS.filter((t) => params.get('tipos')!.split(',').includes(t)) : ORDEN_TIPOS
+  const alternar = (t: TipoEvento) => {
+    const siguientes = activos.includes(t) ? activos.filter((x) => x !== t) : ORDEN_TIPOS.filter((x) => x === t || activos.includes(x))
+    const p = new URLSearchParams(params)
+    if (siguientes.length === ORDEN_TIPOS.length) p.delete('tipos')
+    else p.set('tipos', siguientes.join(','))
+    setParams(p, { replace: true })
+  }
 
   const irA = (delta: -1 | 1) => {
     setElegido('')
@@ -34,7 +43,8 @@ export default function CalendarioPage() {
 
   const ultimoDia = monthGrid(mes).flat().filter(Boolean).at(-1)!
   const seleccionado = elegido.startsWith(mes) ? elegido : mes === mesActual ? hoy : ultimoDia
-  const delMes = eventos?.filter((e) => e.fecha.startsWith(mes)) ?? []
+  const todosDelMes = eventos?.filter((e) => e.fecha.startsWith(mes)) ?? []
+  const delMes = todosDelMes.filter((e) => activos.includes(e.tipo))
   const dias = porDia(delMes)
   const delDia = dias[seleccionado] ?? []
   const ganancias = gananciaPorDia(delMes)
@@ -58,18 +68,38 @@ export default function CalendarioPage() {
 
           {!eventos ? (
             <p className="py-6 text-center text-zinc-600">Cargando…</p>
-          ) : delMes.length === 0 ? (
+          ) : todosDelMes.length === 0 ? (
             <div className="py-6 text-center">
               <p className="text-zinc-600">No hay registros en {nombreMes(mes)}.</p>
               <Link to="/calculadora" className="mt-2 inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium underline">Hacer una cotización</Link>
             </div>
           ) : (
             <>
-              <p className="mt-2 text-center text-sm text-zinc-600">
+              <div role="group" aria-label="Mostrar" className="mt-2 flex flex-wrap justify-center gap-2">
+                {ORDEN_TIPOS.map((t) => {
+                  const on = activos.includes(t)
+                  return (
+                    <button key={t} type="button" aria-pressed={on} onClick={() => alternar(t)} className={`flex min-h-10 items-center gap-2 rounded-full px-3 text-sm ${on ? 'bg-[var(--active)] font-medium text-[var(--ink)]' : 'text-zinc-600 hover:bg-[var(--active)]'}`}>
+                      <span className="size-2.5 rounded-full" style={on ? { background: TIPOS[t].color } : { boxShadow: `inset 0 0 0 1.5px ${TIPOS[t].color}` }} aria-hidden="true" />
+                      {TIPOS[t].plural}
+                    </button>
+                  )
+                })}
+              </div>
+              {activos.length === 0 ? (
+                <p className="py-6 text-center text-zinc-600">Elige al menos un tipo para ver el calendario.</p>
+              ) : (
+              <>
+              {activos.includes('venta') && <p className="mt-3 text-center text-sm text-zinc-600">
                 {r.ventas === 0 ? `Sin ventas en ${nombreMes(mes)}` : <>{r.ganancia < 0 ? 'Perdiste' : 'Ganaste'} <span className={`text-lg font-semibold tabular-nums ${r.ganancia < 0 ? 'text-red-700' : 'text-[var(--ink)]'}`} data-testid="ganancia-mes">{formatMXN(Math.abs(r.ganancia))}</span> en {nombreMes(mes)}</>}
-              </p>
+              </p>}
               <p className="mt-1 text-center text-xs text-zinc-600 tabular-nums">
-                {[`${r.ventas} venta${r.ventas === 1 ? '' : 's'}`, `${r.fabricadas} fabricada${r.fabricadas === 1 ? '' : 's'}`, `${r.cotizadas} cotizada${r.cotizadas === 1 ? '' : 's'}`, `invertido ${formatMXN(r.invertido)}`].join(' · ')}
+                {[
+                  activos.includes('venta') && `${r.ventas} venta${r.ventas === 1 ? '' : 's'}`,
+                  activos.includes('fabricacion') && `${r.fabricadas} fabricada${r.fabricadas === 1 ? '' : 's'}`,
+                  activos.includes('cotizacion') && `${r.cotizadas} cotizada${r.cotizadas === 1 ? '' : 's'}`,
+                  activos.includes('inversion') && `invertido ${formatMXN(r.invertido)}`,
+                ].filter(Boolean).join(' · ')}
               </p>
               <div role="grid" aria-label={`Calendario de ${nombreMes(mes)}`} className="mt-3">
                 <div role="row" className="grid grid-cols-7 text-center text-xs font-medium text-zinc-600">
@@ -103,16 +133,13 @@ export default function CalendarioPage() {
                   </div>
                 ))}
               </div>
-              <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600" aria-label="Colores">
-                {ORDEN_TIPOS.map((t) => (
-                  <li key={t} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: TIPOS[t].color }} />{TIPOS[t].plural}</li>
-                ))}
-              </ul>
+              </>
+              )}
             </>
           )}
         </section>
 
-        {eventos && delMes.length > 0 && (
+        {eventos && todosDelMes.length > 0 && activos.length > 0 && (
           <section aria-labelledby="dia-elegido" className="rounded-3xl bg-white p-5 lg:sticky lg:top-6">
             <h2 id="dia-elegido" className="mb-2 text-lg font-semibold">
               {fechaLarga(seleccionado)}
