@@ -14,14 +14,21 @@ vi.mock('./vender', () => ({ vender: (...a: unknown[]) => vender(...a) }))
 vi.mock('../filamentos/useFilamentos', () => ({
   useFilamentos: (conArchivados: boolean) => (conArchivados ? [{ id: 'f1', marca: 'Sunlu', material: 'PLA', color: 'Rojo' }, { id: 'f2', marca: 'eSun', material: 'PETG', color: 'Negro', eliminado: true }] : []),
 }))
+vi.mock('../cotizaciones/useCotizaciones', () => ({
+  useCotizaciones: () => [{
+    id: 'c2', proyecto: 'Llavero', cliente: '', piezas: 2, estado: 'fabricada', creado: new Date('2026-12-18'),
+    entrada: { horasImpresion: 3, tarifaKwhCents: 200, margenPct: 50, materiales: [{ gramos: 45 }, { gramos: 10 }] },
+    desglose: { total: 12345 },
+  }],
+}))
 vi.mock('../config/useConfig', () => ({ useConfig: () => ({ config: CONFIG_INICIAL, tarifa: null }) }))
 vi.mock('./usePiezas', () => ({
   usePiezas: () => [{
-    id: 'p2', proyecto: 'Llavero', cliente: '', cantidad: 2, mermaGramos: 8, estado: 'fabricada', creado: new Date('2026-12-19'), costoMaterialRealCents: 6040,
+    id: 'p2', cotizacionId: 'c2', proyecto: 'Llavero', cliente: '', cantidad: 2, mermaGramos: 8, estado: 'fabricada', creado: new Date('2026-12-19'), costoMaterialRealCents: 6040,
     usos: [{ filamentoId: 'f1', gramos: 100, mermaGramos: 8 }, { filamentoId: 'f2', gramos: 20, mermaGramos: 0 }, { filamentoId: 'fx', gramos: 5, mermaGramos: 0 }],
     precioCotizadoCents: 0, costoCotizadoCents: 0, costoRealCents: 0,
   }, {
-    id: 'p1', proyecto: 'Dragón', cliente: 'Juan', cantidad: 1, usos: [], mermaGramos: 0, estado: 'fabricada', creado: new Date('2026-12-19'),
+    id: 'p1', cotizacionId: 'c-archivada', proyecto: 'Dragón', cliente: 'Juan', cantidad: 1, usos: [], mermaGramos: 0, estado: 'fabricada', creado: new Date('2026-12-19'),
     precioCotizadoCents: 17269, precioBaseCotizadoCents: 14887, gananciaCotizadaCents: 7444, costoCotizadoCents: 7443, costoRealCents: 7443,
   }],
 }))
@@ -67,4 +74,21 @@ test('muestra el filamento usado, con carretes archivados y eliminados', () => {
 test('pieza sin filamento registrado', () => {
   ver()
   expect(screen.getByText('No se registró el filamento de esta pieza.')).toBeInTheDocument()
+})
+
+test('muestra la cotización con su enlace y los gramos cotizados', () => {
+  ver('p2')
+  const sec = screen.getByRole('region', { name: 'Cotización' })
+  expect(sec.textContent).toContain('3 h')
+  expect(sec.textContent).toContain('123.45')
+  expect(screen.getByRole('link', { name: 'Ver cotización' })).toHaveAttribute('href', '/cotizaciones/c2')
+  const fil = screen.getByRole('region', { name: 'Filamento usado' }).textContent
+  expect(fil).toContain('Cotizado 90 g · 100 g usados')
+  expect(fil).toContain('Cotizado 20 g · 20 g usados')
+})
+
+test('avisa si la cotización ya no existe', () => {
+  ver()
+  expect(screen.getByText('La cotización ya no está disponible.')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Ver cotización' })).toBeNull()
 })

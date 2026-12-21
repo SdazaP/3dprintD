@@ -11,6 +11,7 @@ import { useConfig } from '../config/useConfig'
 import { db } from '../firebase'
 import { nombreFilamento } from '../filamentos/tipos'
 import { useFilamentos } from '../filamentos/useFilamentos'
+import { type Cotizacion, useCotizaciones } from '../cotizaciones/useCotizaciones'
 import { formatMXN } from '../lib/money'
 import EncabezadoDetalle from '../layout/EncabezadoDetalle'
 import { useNegocio } from '../negocio/context'
@@ -71,6 +72,9 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
   }
 
   const gananciaCot = pieza.gananciaCotizadaCents
+  const cotizaciones = useCotizaciones()
+  // undefined mientras carga; null si se archivó o no existe
+  const cot = cotizaciones && (cotizaciones.find((c) => c.id === pieza.cotizacionId) ?? null)
   return (
     <div className="pb-10">
       <EncabezadoDetalle
@@ -100,9 +104,10 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
       )}
 
       {pieza.estado === 'fabricada' && <VenderForm pieza={pieza} ivaPct={ivaPct} />}
-      <FilamentoUsado pieza={pieza} />
+      <FilamentoUsado pieza={pieza} cot={cot} />
       </div>
 
+      <div className="flex flex-col gap-4">
       <section className="rounded-3xl bg-white p-5">
         <h3 className="mb-3 text-lg font-semibold">Cotizado vs real</h3>
         {pieza.estado === 'interna' && <p className="mb-3 text-sm text-zinc-600">Herramienta del taller: no se vende. Su filamento ya cuenta en lo invertido, así que no cambia el balance.</p>}
@@ -124,6 +129,8 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
         </dl>
         {venta && <p className="mt-2 text-sm text-zinc-600">Vendida el {venta.fecha}: cobraste {formatMXN(venta.cobradoCents)}{venta.incluyeIva ? ' (con IVA)' : ' (sin IVA)'}.</p>}
       </section>
+      <SeccionCotizacion cot={cot} />
+      </div>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       {anulando && <ConfirmarArchivado titulo="¿Anular esta venta?" boton="Anular venta" onConfirmar={anular} onCancelar={() => setAnulando(false)} />}
@@ -132,7 +139,30 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
   )
 }
 
-function FilamentoUsado({ pieza }: { pieza: Pieza }) {
+function SeccionCotizacion({ cot }: { cot: Cotizacion | null | undefined }) {
+  if (cot === undefined) return null
+  return (
+    <section aria-labelledby="seccion-cotizacion" className="flex flex-col gap-3 rounded-3xl bg-white p-5">
+      <h3 id="seccion-cotizacion" className="text-lg font-semibold">Cotización</h3>
+      {cot === null ? (
+        <p className="text-sm text-zinc-600">La cotización ya no está disponible.</p>
+      ) : (
+        <>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
+            <dt className="text-zinc-600">Fecha</dt><dd className="text-right font-medium">{cot.creado.toLocaleDateString('es-MX')}</dd>
+            <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{cot.entrada.horasImpresion} h</dd>
+            <dt className="text-zinc-600">Luz</dt><dd className="text-right font-medium">{formatMXN(cot.entrada.tarifaKwhCents)}/kWh</dd>
+            <dt className="text-zinc-600">Margen</dt><dd className="text-right font-medium">{cot.entrada.margenPct} %</dd>
+            <dt className="text-zinc-600">Precio por pieza</dt><dd className="text-right font-medium">{formatMXN(cot.desglose.total)}</dd>
+          </dl>
+          <Link to={`/cotizaciones/${cot.id}`} className="grid min-h-12 place-items-center rounded-xl border border-zinc-300 px-5 text-sm">Ver cotización</Link>
+        </>
+      )}
+    </section>
+  )
+}
+
+function FilamentoUsado({ pieza, cot }: { pieza: Pieza; cot: Cotizacion | null | undefined }) {
   const filamentos = useFilamentos(true)
   const porId = new Map(filamentos?.map((f) => [f.id, f]))
   const usos = pieza.usos ?? []
@@ -147,11 +177,13 @@ function FilamentoUsado({ pieza }: { pieza: Pieza }) {
           <ul className="flex flex-col gap-3 text-sm">
             {usos.map((u, i) => {
               const f = porId.get(u.filamentoId)
+              // FabricarForm arma un uso por cada material de la cotización, en el mismo orden
+              const m = cot?.entrada.materiales[i]
               return (
                 <li key={i} className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0">
                     <span className="block font-medium">{f ? nombreFilamento(f) : filamentos ? 'Carrete eliminado' : '…'}</span>
-                    <span className="text-zinc-600">{u.gramos} g usados{u.mermaGramos ? ` + ${u.mermaGramos} g de merma` : ''}</span>
+                    <span className="text-zinc-600">{m ? `Cotizado ${m.gramos * cot!.piezas} g · ` : ''}{u.gramos} g usados{u.mermaGramos ? ` + ${u.mermaGramos} g de merma` : ''}</span>
                   </span>
                   <span className="shrink-0 font-medium">{u.gramos + u.mermaGramos} g</span>
                 </li>
