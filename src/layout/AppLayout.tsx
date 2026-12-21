@@ -17,10 +17,11 @@ const menu: Destino[] = [
   ['/piezas', 'Piezas', 'piezas'],
   ['/filamentos', 'Filamentos', 'filamentos'],
   ['/inversiones', 'Inversiones', 'inversiones'],
+  ['/calendario', 'Calendario', 'calendario'],
 ]
 // En celular: las cuatro de todos los días abajo; el resto en "Más"
 const barraMovil: Destino[] = [menu[0], ['/calculadora', 'Cotizar', 'calculadora'], menu[2], menu[3]]
-const enMas: Destino[] = [menu[4], menu[5], ['/catalogos', 'Catálogos', 'catalogos'], ['/config', 'Configuración', 'config']]
+const enMas: Destino[] = [menu[4], menu[5], menu[6], ['/catalogos', 'Catálogos', 'catalogos'], ['/config', 'Configuración', 'config']]
 
 const siguiente: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
 const nombreTema: Record<Theme, string> = { system: 'Tema: sistema', light: 'Tema: claro', dark: 'Tema: oscuro' }
