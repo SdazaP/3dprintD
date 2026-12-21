@@ -12,7 +12,9 @@ import { useInversiones } from '../inversiones/useInversiones'
 import { formatMXN } from '../lib/money'
 import Icono from '../layout/Icono'
 import { useNegocio } from '../negocio/context'
+import { energiaPorMes, formatKwh } from '../piezas/energia'
 import { usePiezas } from '../piezas/usePiezas'
+import { useCotizaciones } from '../cotizaciones/useCotizaciones'
 import { useVentas } from '../piezas/useVentas'
 import { mesActual, mesesParaRecuperar, porMes, proyectar, resumen, ritmoMensual, sumaMeses } from './balance'
 
@@ -28,8 +30,9 @@ export default function Dashboard() {
   const piezas = usePiezas()
   const filamentos = useFilamentos()
   const { config, tarifa } = useConfig()
+  const cotizaciones = useCotizaciones()
   if (!ventas || !inversiones || !config) return null
-  return <Contenido ventas={ventas} inversiones={inversiones} guardado={config.proyeccionMensualCents ?? null} piezas={piezas ?? []} filamentos={filamentos ?? []} tarifaFecha={tarifa?.fecha ?? null} />
+  return <Contenido ventas={ventas} inversiones={inversiones} guardado={config.proyeccionMensualCents ?? null} piezas={piezas ?? []} filamentos={filamentos ?? []} tarifaFecha={tarifa?.fecha ?? null} cotizaciones={cotizaciones ?? []} />
 }
 
 type Props = {
@@ -39,9 +42,10 @@ type Props = {
   piezas: NonNullable<ReturnType<typeof usePiezas>>
   filamentos: NonNullable<ReturnType<typeof useFilamentos>>
   tarifaFecha: Date | null
+  cotizaciones: NonNullable<ReturnType<typeof useCotizaciones>>
 }
 
-function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFecha }: Props) {
+function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFecha, cotizaciones }: Props) {
   const { id } = useNegocio()
   const [hoy] = useState(() => mesActual())
   const [ahora] = useState(() => new Date())
@@ -109,6 +113,9 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
     ...futuro.slice(0, 7 - ultimos.length).map((f) => ({ mes: f.mes, cents: ritmo, tipo: 'proyectado' })),
   ] as { mes: string; cents: number; tipo: 'actual' | 'pasado' | 'proyectado' }[]
   const [primero, ...resto] = atender
+  const energia = energiaPorMes(piezas, new Map(cotizaciones.map((c) => [c.id, c])))
+  const luzHoy = energia.find((m) => m.mes === hoy)
+  const sinDatos = energia.reduce((t, m) => t + m.sinDatos, 0)
 
   return (
     <div className="flex flex-col gap-4">
@@ -243,6 +250,36 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <p className="text-xs text-zinc-600">Por defecto, el promedio de los últimos 3 meses. Supone que no habrá nuevas inversiones.</p>
         </section>
+
+        {energia.length > 0 && (
+          <section aria-labelledby="energia" className="flex flex-col gap-4 rounded-2xl bg-white p-5 lg:col-span-2 xl:order-4 xl:col-span-3 md:flex-row md:items-start md:gap-8">
+            <div className="flex shrink-0 flex-col gap-1">
+              <h2 id="energia" className="text-base font-semibold">Energía</h2>
+              <p className="text-sm text-zinc-600 first-letter:uppercase">{nombreMes(hoy)}</p>
+              <p className="numeral text-[1.75rem]" data-testid="luz-mes">{formatMXN(luzHoy?.cents ?? 0)}</p>
+              <p className="text-sm text-zinc-600">{formatKwh(luzHoy?.kwh ?? 0)}{luzHoy?.internaCents ? ` · ${formatMXN(luzHoy.internaCents)} en herramientas del taller` : ''}</p>
+            </div>
+            <div className="min-w-0 flex-1 overflow-x-auto">
+              <table className="w-full text-left text-sm tabular-nums">
+                <thead className="text-xs text-zinc-600"><tr><th className="py-1 pr-3 font-medium">Mes</th><th className="px-2 text-right font-medium">Luz</th><th className="px-2 text-right font-medium">kWh</th><th className="pl-2 text-right font-medium">Del taller</th></tr></thead>
+                <tbody>
+                  {energia.slice(0, 6).map((m) => (
+                    <tr key={m.mes} className="border-t border-zinc-200">
+                      <td className="py-2.5 pr-3 whitespace-nowrap first-letter:uppercase">{nombreMes(m.mes)}</td>
+                      <td className="px-2 text-right">{formatMXN(m.cents)}</td>
+                      <td className="px-2 text-right">{formatKwh(m.kwh)}</td>
+                      <td className="pl-2 text-right">{formatMXN(m.internaCents)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-xs text-zinc-600">
+                Estimado de las piezas fabricadas: horas de impresión × watts de la impresora × la tarifa con que se cotizó. Ya está dentro del costo de cada pieza, así que no se resta otra vez del balance.
+                {sinDatos > 0 && ` ${sinDatos} ${sinDatos === 1 ? 'pieza no suma porque su cotización' : 'piezas no suman porque su cotización'} se archivó.`}
+              </p>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   )

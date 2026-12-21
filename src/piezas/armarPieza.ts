@@ -1,13 +1,14 @@
 import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import { nombreFilamento } from '../filamentos/tipos'
 import type { Filamento } from '../filamentos/tipos'
+import { calcularEnergia } from './energia'
 
 export type Uso = { filamentoId: string; gramos: number; mermaGramos: number }
 export type DatosFilamento = Pick<Filamento, 'marca' | 'material' | 'color' | 'carreteGramos' | 'costoCents' | 'restanteGramos'>
 
 // Calcula la pieza fabricada y cuántos gramos se descuentan de cada carrete. No toca la base.
 // El costo real cambia solo el material (gramos reales + merma); lo demás se toma de la cotización.
-export function armarPieza(c: Pick<Cotizacion, 'id' | 'proyecto' | 'cliente' | 'desglose' | 'piezas' | 'usoInterno'>, usos: Uso[], filamentos: Map<string, DatosFilamento>) {
+export function armarPieza(c: Pick<Cotizacion, 'id' | 'proyecto' | 'cliente' | 'desglose' | 'piezas' | 'usoInterno' | 'entrada'>, usos: Uso[], filamentos: Map<string, DatosFilamento>) {
   const descuentos = new Map<string, number>()
   let materialReal = 0
   let merma = 0
@@ -26,6 +27,7 @@ export function armarPieza(c: Pick<Cotizacion, 'id' | 'proyecto' | 'cliente' | '
   const d = c.desglose
   const costoCotizadoCents = d.subtotal * c.piezas
   const costoMaterialRealCents = Math.round(materialReal)
+  const energia = calcularEnergia(c)
   return {
     pieza: {
       cotizacionId: c.id,
@@ -40,6 +42,8 @@ export function armarPieza(c: Pick<Cotizacion, 'id' | 'proyecto' | 'cliente' | '
       costoCotizadoCents,
       costoMaterialRealCents,
       costoRealCents: (d.subtotal - d.material) * c.piezas + costoMaterialRealCents,
+      kwh: energia.kwh,
+      luzCents: energia.cents,
       estado: c.usoInterno ? ('interna' as const) : ('fabricada' as const),
     },
     descuentos,

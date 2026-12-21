@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 const rojo = { id: 'f1', marca: 'Sunlu', material: 'PLA', color: 'Rojo', carreteGramos: 1000, costoCents: 50000, restanteGramos: 400 }
-const cot = { id: 'c1', proyecto: 'Dragón', cliente: '', piezas: 1, estado: 'cotizada', desglose: { subtotal: 7443, material: 2750, total: 17269, precioBase: 14887, ganancia: 7444 } } as unknown as Cotizacion
+const cot = { id: 'c1', proyecto: 'Dragón', cliente: '', piezas: 1, estado: 'cotizada', desglose: { subtotal: 7443, material: 2750, total: 17269, precioBase: 14887, ganancia: 7444, electricidad: 210 }, entrada: { horasImpresion: 2.5, potenciaW: 400 } } as unknown as Cotizacion
 const usos = [{ filamentoId: 'f1', gramos: 100, mermaGramos: 20 }]
 
 test('fabricar: un lote con el descuento por incremento, la pieza y la cotización marcada', async () => {

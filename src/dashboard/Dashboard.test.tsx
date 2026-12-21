@@ -10,6 +10,7 @@ const datos = vi.hoisted(() => ({ piezas: [] as unknown[], filamentos: [] as unk
 vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(() => 'ref'), setDoc: (...a: unknown[]) => setDoc(...a), deleteField: vi.fn(() => 'BORRAR') }))
 vi.mock('../piezas/usePiezas', () => ({ usePiezas: () => datos.piezas }))
+vi.mock('../cotizaciones/useCotizaciones', () => ({ useCotizaciones: () => [] }))
 vi.mock('../filamentos/useFilamentos', () => ({ useFilamentos: () => datos.filamentos }))
 vi.mock('../piezas/useVentas', () => ({ useVentas: () => datos.ventas }))
 vi.mock('../inversiones/useInversiones', () => ({ useInversiones: () => datos.inversiones }))
@@ -92,4 +93,17 @@ test('las herramientas del taller no esperan venta: se informan como material us
   expect(screen.queryByText(/espera venderse/)).not.toBeInTheDocument()
   expect(screen.getByTestId('herramientas').textContent).toContain('$24.00')
   expect(screen.getByTestId('herramientas').textContent).toContain('1 pieza de uso interno')
+})
+
+test('apartado Energía: luz del mes con las herramientas del taller y meses anteriores', () => {
+  datos.piezas = [
+    { id: 'a', cotizacionId: 'c', proyecto: 'A', estado: 'vendida', costoRealCents: 1, kwh: 2, luzCents: 400, creado: new Date(2026, 11, 3) },
+    { id: 'h', cotizacionId: 'c', proyecto: 'H', estado: 'interna', costoRealCents: 1, kwh: 1, luzCents: 200, creado: new Date(2026, 11, 9) },
+    { id: 'b', cotizacionId: 'c', proyecto: 'B', estado: 'fabricada', costoRealCents: 1, kwh: 0.5, luzCents: 100, creado: new Date(2026, 10, 9) },
+  ]
+  ver()
+  const sec = screen.getByRole('region', { name: 'Energía' })
+  expect(screen.getByTestId('luz-mes').textContent).toContain('$6.00')
+  expect(sec.textContent).toContain('3 kWh · $2.00 en herramientas del taller')
+  expect(sec.textContent).toContain('noviembre de 2026$1.000.5 kWh$0.00')
 })

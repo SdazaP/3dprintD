@@ -59,6 +59,8 @@ export function semilla(): Record<string, Record<string, unknown>> {
       cotizacionId: cot, proyecto, cliente, cantidad: piezas, usos: [{ filamentoId: fil, gramos: gramos * piezas, mermaGramos: 8 }], mermaGramos: 8,
       precioCotizadoCents: Math.round(d.total) * piezas, precioBaseCotizadoCents: Math.round(d.precioBase) * piezas, gananciaCotizadaCents: Math.round(d.ganancia) * piezas,
       costoCotizadoCents: costo, costoRealCents: costo, estado: venta ? 'vendida' : usoInterno ? 'interna' : 'fabricada', costoMaterialRealCents: Math.round(d.material) * piezas, uid: 'demo-dueno', creado: dia(fecha),
+      // las pares como se guardan desde T27; las impares como piezas viejas, sin energía guardada
+      ...(i % 2 === 0 ? { kwh: (horas * config.potenciaW * piezas) / 1000, luzCents: d.electricidad * piezas } : {}),
     }
     if (venta) {
       const neto = Math.round(venta[1] / 1.16)

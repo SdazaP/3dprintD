@@ -14,6 +14,8 @@ export type Pieza = {
   costoCotizadoCents: number
   costoRealCents: number
   costoMaterialRealCents?: number
+  kwh?: number // energía estimada al fabricar (horas × piezas × watts); no existe en piezas anteriores a T27
+  luzCents?: number
   estado: 'fabricada' | 'vendida' | 'interna' // interna: herramienta del taller, no se vende
   ventaId?: string
   gananciaRealCents?: number // solo vendidas
