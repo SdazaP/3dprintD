@@ -5,7 +5,8 @@ import { useNegocio } from '../negocio/context'
 import type { Filamento } from './tipos'
 
 // Solo los activos: los archivados siguen en la base (y en la auditoría) pero no se listan.
-export function useFilamentos() {
+// conArchivados: para mostrar el carrete de una pieza aunque ya se haya terminado y archivado.
+export function useFilamentos(conArchivados = false) {
   const { id } = useNegocio()
   const [lista, setLista] = useState<Filamento[] | undefined>()
   useEffect(
@@ -14,11 +15,11 @@ export function useFilamentos() {
         setLista(
           s.docs
             .map((d) => ({ id: d.id, ...d.data() }) as Filamento & { eliminado?: boolean })
-            .filter((f) => !f.eliminado)
+            .filter((f) => conArchivados || !f.eliminado)
             .sort((a, b) => a.marca.localeCompare(b.marca) || a.color.localeCompare(b.color)),
         ),
       ),
-    [id],
+    [id, conArchivados],
   )
   return lista
 }

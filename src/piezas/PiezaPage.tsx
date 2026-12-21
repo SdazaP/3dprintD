@@ -9,6 +9,8 @@ import ConfirmarArchivado from '../auditoria/ConfirmarArchivado'
 import CampoNumero from '../config/CampoNumero'
 import { useConfig } from '../config/useConfig'
 import { db } from '../firebase'
+import { nombreFilamento } from '../filamentos/tipos'
+import { useFilamentos } from '../filamentos/useFilamentos'
 import { formatMXN } from '../lib/money'
 import EncabezadoDetalle from '../layout/EncabezadoDetalle'
 import { useNegocio } from '../negocio/context'
@@ -98,6 +100,7 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
       )}
 
       {pieza.estado === 'fabricada' && <VenderForm pieza={pieza} ivaPct={ivaPct} />}
+      <FilamentoUsado pieza={pieza} />
       </div>
 
       <section className="rounded-3xl bg-white p-5">
@@ -126,6 +129,42 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
       {anulando && <ConfirmarArchivado titulo="¿Anular esta venta?" boton="Anular venta" onConfirmar={anular} onCancelar={() => setAnulando(false)} />}
       {confirmando && <ConfirmarArchivado titulo={`¿Archivar la pieza "${pieza.proyecto}"?`} onConfirmar={archivarPieza} onCancelar={() => setConfirmando(false)} />}
     </div>
+  )
+}
+
+function FilamentoUsado({ pieza }: { pieza: Pieza }) {
+  const filamentos = useFilamentos(true)
+  const porId = new Map(filamentos?.map((f) => [f.id, f]))
+  const usos = pieza.usos ?? []
+  const total = usos.reduce((s, u) => s + u.gramos + u.mermaGramos, 0)
+  return (
+    <section aria-labelledby="filamento-usado" className="rounded-3xl bg-white p-5">
+      <h3 id="filamento-usado" className="mb-3 text-lg font-semibold">Filamento usado</h3>
+      {usos.length === 0 ? (
+        <p className="text-sm text-zinc-600">No se registró el filamento de esta pieza.</p>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-3 text-sm">
+            {usos.map((u, i) => {
+              const f = porId.get(u.filamentoId)
+              return (
+                <li key={i} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-medium">{f ? nombreFilamento(f) : filamentos ? 'Carrete eliminado' : '…'}</span>
+                    <span className="text-zinc-600">{u.gramos} g usados{u.mermaGramos ? ` + ${u.mermaGramos} g de merma` : ''}</span>
+                  </span>
+                  <span className="shrink-0 font-medium">{u.gramos + u.mermaGramos} g</span>
+                </li>
+              )
+            })}
+          </ul>
+          <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
+            <dt className="font-medium">Total descontado</dt><dd className="text-right font-medium" data-testid="gramos-total">{total} g</dd>
+            {pieza.costoMaterialRealCents !== undefined && <><dt className="text-zinc-600">Costo real del material</dt><dd className="text-right">{formatMXN(pieza.costoMaterialRealCents)}</dd></>}
+          </dl>
+        </>
+      )}
+    </section>
   )
 }
 
