@@ -19,6 +19,7 @@ import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import TituloPagina from '../layout/TituloPagina'
 import SelectCatalogo from '../catalogo/SelectCatalogo'
 import { useClientes } from '../catalogo/useClientes'
+import { useCotizaciones } from '../cotizaciones/useCotizaciones'
 import { guardarFiguraBase, idFigura, useFiguras, type Figura } from '../figuras/figuras'
 import { sumarFiguras, type LineaEncargo } from '../figuras/sumarFiguras'
 import { formatHoras } from '../lib/duracion'
@@ -29,32 +30,36 @@ export default function Calculadora({ cot }: { cot?: Cotizacion }) {
   const { config, tarifa } = useConfig()
   const filamentos = useFilamentos()
   const figuras = useFiguras()
+  const cots = useCotizaciones()
   const [params] = useSearchParams()
-  if (config === undefined || tarifa === undefined || filamentos === undefined || figuras === undefined) return null
+  if (config === undefined || tarifa === undefined || filamentos === undefined || figuras === undefined || cots === undefined) return null
   // ?figura=<id>: cotizar de nuevo una figura del catálogo con los precios de hoy
   const figura = cot ? undefined : figuras.find((x) => x.id === params.get('figura'))
-  return <Formulario key={figura?.id} filamentos={filamentos} figuras={figuras} figura={figura} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa && !cot} cot={cot} />
+  // ?desde=<id>: cotizar de nuevo otra cotización (sus materiales, tiempos y costos) con los parámetros de hoy, como cotización nueva
+  const plantilla = cot ? undefined : cots.find((x) => x.id === params.get('desde'))
+  return <Formulario key={figura?.id ?? plantilla?.id} filamentos={filamentos} figuras={figuras} figura={figura} plantilla={plantilla} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa && !cot} cot={cot} />
 }
 
 const MATERIAL_NUEVO: Material = { gramos: 0, carreteCents: 0, carreteGramos: 1000 }
 
-function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[]; figura?: Figura; cot?: Cotizacion }) {
+function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, plantilla, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[]; figura?: Figura; plantilla?: Cotizacion; cot?: Cotizacion }) {
   const e0 = cot?.entrada
   const f = useMemo(() => e0 ?? { ...config, tarifaKwhCents: kwhCents }, [e0, config, kwhCents]) // parámetros del negocio: los guardados al editar, los vigentes al cotizar
-  const [materiales, setMateriales] = useState<Material[]>(e0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO])
-  const [disenoCents, setDiseno] = useState(e0?.disenoCents ?? 0)
-  const [post, setPost] = useState(e0?.minutosPostproceso ?? 0)
-  const [empaqueMin, setEmpaqueMin] = useState(e0?.minutosEmpaque ?? 0)
-  const [soporte, setSoporte] = useState(e0?.minutosSoporte ?? 0)
-  const [extras, setExtras] = useState<Trabajador[]>(e0?.extras ?? [])
-  const [horas, setHoras] = useState(e0?.horasImpresion ?? figura?.horas ?? 0)
-  const [envioCents, setEnvio] = useState(e0?.envioCents ?? 0)
-  const [otrosCents, setOtros] = useState(e0?.otrosCents ?? 0)
-  const [empaqueCents, setEmpaqueCents] = useState(e0?.empaqueCents ?? config.empaqueCents)
-  const [margenPct, setMargen] = useState(e0?.margenPct ?? config.margenPct)
-  const [piezas, setPiezas] = useState(cot?.piezas ?? 1)
-  const [proyecto, setProyecto] = useState(cot?.proyecto ?? figura?.nombre ?? '')
-  const [cliente, setCliente] = useState(cot?.cliente ?? '')
+  const p0 = e0 ?? plantilla?.entrada // valores de captura; los parámetros del negocio (f) no se copian de la plantilla
+  const [materiales, setMateriales] = useState<Material[]>(p0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO])
+  const [disenoCents, setDiseno] = useState(p0?.disenoCents ?? 0)
+  const [post, setPost] = useState(p0?.minutosPostproceso ?? 0)
+  const [empaqueMin, setEmpaqueMin] = useState(p0?.minutosEmpaque ?? 0)
+  const [soporte, setSoporte] = useState(p0?.minutosSoporte ?? 0)
+  const [extras, setExtras] = useState<Trabajador[]>(p0?.extras ?? [])
+  const [horas, setHoras] = useState(p0?.horasImpresion ?? figura?.horas ?? 0)
+  const [envioCents, setEnvio] = useState(p0?.envioCents ?? 0)
+  const [otrosCents, setOtros] = useState(p0?.otrosCents ?? 0)
+  const [empaqueCents, setEmpaqueCents] = useState(p0?.empaqueCents ?? config.empaqueCents)
+  const [margenPct, setMargen] = useState(p0?.margenPct ?? config.margenPct)
+  const [piezas, setPiezas] = useState(cot?.piezas ?? plantilla?.piezas ?? 1)
+  const [proyecto, setProyecto] = useState(cot?.proyecto ?? figura?.nombre ?? plantilla?.proyecto ?? '')
+  const [cliente, setCliente] = useState(cot?.cliente ?? plantilla?.cliente ?? '')
   const [usoInterno, setUsoInterno] = useState(cot?.usoInterno ?? false)
   const [marcadaBase, setMarcadaBase] = useState<boolean | null>(null) // null: lo decide la app
   // Encargo con dos o más figuras del catálogo: filamento y horas salen de sumarlas, y se cotiza como una sola pieza

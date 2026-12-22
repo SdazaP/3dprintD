@@ -63,6 +63,7 @@ export default function CotizacionPage() {
         estado={<>{c.usoInterno && <span className="pill bg-zinc-100 text-zinc-800">Uso interno</span>}{c.estado === 'fabricada' ? <span className="pill bg-green-100 text-green-900">Fabricada</span> : <span className="pill bg-amber-100 text-amber-900">Por fabricar</span>}</>}
       >
         {c.estado === 'cotizada' && <Link to={`/cotizaciones/${c.id}/editar`} className="grid min-h-12 place-items-center rounded-xl border border-zinc-300 px-5 text-sm">Editar</Link>}
+        <Link to={`/calculadora?desde=${c.id}`} className="grid min-h-12 place-items-center rounded-xl border border-zinc-300 px-5 text-sm">Cotizar de nuevo</Link>
         <button type="button" onClick={() => window.print()} className="min-h-12 rounded-xl border border-zinc-300 px-5 text-sm">Imprimir / guardar PDF</button>
       </EncabezadoDetalle>
 

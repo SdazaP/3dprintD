@@ -21,6 +21,8 @@ vi.mock('../config/useConfig', () => ({
 }))
 vi.mock('../filamentos/useFilamentos', () => ({ useFilamentos: () => inv.lista }))
 const figs = vi.hoisted(() => ({ lista: [] as unknown[] }))
+const cotsMock = vi.hoisted(() => ({ lista: [] as unknown[] }))
+vi.mock('../cotizaciones/useCotizaciones', () => ({ useCotizaciones: () => cotsMock.lista }))
 vi.mock('../figuras/figuras', async (orig) => ({ ...(await orig<object>()), useFiguras: () => figs.lista }))
 const { default: Calculadora } = await import('./Calculadora')
 
@@ -177,4 +179,20 @@ test('un encargo con dos figuras suma su filamento y se cotiza igual que captur�
   expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ piezas: 1, figuras: [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 2 }, { figuraId: 'maceta', nombre: 'Maceta', cantidad: 1 }] }))
   expect(lote.set).not.toHaveBeenCalledWith(expect.stringContaining('figuras/'), expect.anything(), expect.anything())
   figs.lista = []
+})
+
+test('cotizar de nuevo una cotización de uso interno la copia como cotización nueva para vender', async () => {
+  const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 30, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 10, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 1.5, tarifaKwhCents: 150, envioCents: 0, otrosCents: 0, margenPct: 80 }
+  cotsMock.lista = [{ id: 'c9', proyecto: 'Nutria', cliente: '', entrada, desglose: cotizar(entrada), piezas: 1, usoInterno: true, estado: 'fabricada', creado: new Date() }]
+  lote.set.mockClear()
+  ver(undefined, '/calculadora?desde=c9')
+  expect(screen.getByLabelText('Nombre del proyecto')).toHaveValue('Nutria')
+  expect(screen.getByLabelText('Gramos')).toHaveValue('30')
+  expect(screen.getByLabelText('Margen (%)')).toHaveValue('80')
+  expect(screen.getByRole('checkbox', { name: /Para el taller/ })).not.toBeChecked()
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  // nueva, con la tarifa de luz de hoy (200) y no la guardada (150); crea su figura
+  expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ proyecto: 'Nutria', usoInterno: false, estado: 'cotizada', entrada: expect.objectContaining({ tarifaKwhCents: 200, minutosPostproceso: 10 }) }))
+  expect(lote.set).toHaveBeenCalledWith('negocios/n1/figuras/nutria', expect.objectContaining({ nombre: 'Nutria' }), { merge: true })
+  cotsMock.lista = []
 })
