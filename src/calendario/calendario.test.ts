@@ -53,3 +53,8 @@ test('ganancia por día y resumen del mes, con pérdidas', () => {
   expect(resumenMes(ev)).toEqual({ ganancia: 4500, ventas: 3, fabricadas: 1, cotizadas: 0, invertido: 40000 })
   expect(resumenMes([])).toMatchObject({ ganancia: 0, ventas: 0 })
 })
+
+test('una venta del punto de venta enlaza a su detalle', () => {
+  const ev = armarEventos({ cotizaciones: [], piezas: [], inversiones: [], ventas: [{ id: 'v9', proyecto: 'Dragón ×2', fecha: '2026-12-21', gananciaRealCents: 100 }] })
+  expect(ev[0].href).toBe('/ventas/v9')
+})

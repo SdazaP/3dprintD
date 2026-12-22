@@ -12,6 +12,8 @@ export type Venta = {
   fecha: string
   cobradoCents: number
   netoCents: number
+  incluyeIva?: boolean
+  costoRealCents?: number
   gananciaRealCents: number
   uid?: string
   creado: Date

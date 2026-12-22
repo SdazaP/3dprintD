@@ -4,6 +4,8 @@ import CotizacionPage from './cotizaciones/CotizacionPage'
 import CalendarioPage from './calendario/CalendarioPage'
 import FigurasPage from './figuras/FigurasPage'
 import PuntoDeVentaPage from './ventas/PuntoDeVentaPage'
+import VentaPage from './ventas/VentaPage'
+import FiguraPage from './figuras/FiguraPage'
 import CatalogosPage from './catalogo/CatalogosPage'
 import EditarCotizacionPage from './cotizaciones/EditarCotizacionPage'
 import InversionesPage from './inversiones/InversionesPage'
@@ -35,6 +37,8 @@ export default function App() {
         <Route path="calendario" element={<CalendarioPage />} />
         <Route path="figuras" element={<FigurasPage />} />
         <Route path="venta" element={<PuntoDeVentaPage />} />
+        <Route path="ventas/:ventaId" element={<VentaPage />} />
+        <Route path="figuras/:figuraId" element={<FiguraPage />} />
       </Route>
     </Routes>
   )

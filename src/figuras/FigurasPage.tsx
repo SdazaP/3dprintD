@@ -19,7 +19,7 @@ export default function FigurasPage() {
   if (!lista) return null
   return (
     <>
-    <TituloPagina titulo="Figuras" subtitulo="Lo que ya sabes fabricar, con sus existencias. Toca una para cotizarla de nuevo." />
+    <TituloPagina titulo="Figuras" subtitulo="Lo que ya sabes fabricar, con sus existencias. Una sin disponibilidad se cotiza de nuevo al tocarla." />
     <Convertir figuras={lista} />
     <section className="flex flex-col gap-2 pb-10">
       <h2 className="text-lg font-semibold">Catálogo ({lista.length})</h2>
@@ -29,7 +29,7 @@ export default function FigurasPage() {
           const n = f.existencias ?? 0
           return (
             <li key={f.id}>
-              <Link to={`/calculadora?figura=${encodeURIComponent(f.id)}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm">
+              <Link to={n > 0 ? `/figuras/${encodeURIComponent(f.id)}` : `/calculadora?figura=${encodeURIComponent(f.id)}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{f.nombre}</span>
                   <span className="text-zinc-600">{[`${gramos(f)} g`, formatHoras(f.horas), `${formatMXN(f.precioUnitCents)} c/u`].join(' · ')}</span>

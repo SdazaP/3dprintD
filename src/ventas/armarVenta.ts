@@ -1,10 +1,14 @@
 import { collection, doc, increment, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { armarArchivado, type Actor } from '../auditoria/archivar'
 import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import { db } from '../firebase'
 import type { Figura } from '../figuras/figuras'
 import { saved } from '../lib/saved'
 import { unidadesCotizadas } from '../piezas/armarPieza'
 import { calcularVenta } from '../piezas/tipos'
+import type { Venta } from '../piezas/useVentas'
+
+type LineaVendida = NonNullable<Venta['lineas']>[number]
 
 // Una línea del ticket: de existencias de la figura, o de lo apartado en una cotización (cotizacionId)
 export type LineaTicket = {
@@ -70,12 +74,31 @@ export async function registrarVenta(negocioId: string, lineas: LineaTicket[], v
   const venta = armarVenta(lineas, v)
   const base = ['negocios', negocioId] as const
   const batch = writeBatch(db)
-  batch.set(doc(collection(db, ...base, 'ventas')), { ...venta, uid, creado: serverTimestamp() })
+  const ref = doc(collection(db, ...base, 'ventas'))
+  batch.set(ref, { ...venta, uid, creado: serverTimestamp() })
   const porCot = new Map<string, Record<string, unknown>>()
   for (const l of lineas) {
     if (l.cotizacionId) porCot.set(l.cotizacionId, { ...porCot.get(l.cotizacionId), [`apartadas.${l.figuraId}`]: increment(-l.cantidad) })
     else batch.set(doc(db, ...base, 'figuras', l.figuraId), { existencias: increment(-l.cantidad) }, { merge: true })
   }
   for (const [id, cambios] of porCot) batch.update(doc(db, ...base, 'cotizaciones', id), cambios)
+  await saved(batch.commit())
+  return ref.id
+}
+
+// Anular = archivar la venta con motivo y auditoría, y devolver sus unidades a existencias o a lo apartado, en un solo lote
+export async function anularVentaFiguras(negocioId: string, venta: { id: string; lineas?: LineaVendida[] } & Record<string, unknown>, motivo: string, actor: Actor) {
+  const { id, creado, ...antes } = venta
+  const { patch, auditoria } = armarArchivado('ventas', id, { ...antes, creado: creado instanceof Date ? creado.toISOString() : creado }, motivo, actor)
+  const base = ['negocios', negocioId] as const
+  const batch = writeBatch(db)
+  batch.update(doc(db, ...base, 'ventas', id), { ...patch, eliminadoEn: serverTimestamp() })
+  const porCot = new Map<string, Record<string, unknown>>()
+  for (const l of venta.lineas ?? []) {
+    if (l.cotizacionId) porCot.set(l.cotizacionId, { ...porCot.get(l.cotizacionId), [`apartadas.${l.figuraId}`]: increment(l.cantidad) })
+    else batch.set(doc(db, ...base, 'figuras', l.figuraId), { existencias: increment(l.cantidad) }, { merge: true })
+  }
+  for (const [cid, cambios] of porCot) batch.update(doc(db, ...base, 'cotizaciones', cid), cambios)
+  batch.set(doc(collection(db, ...base, 'auditoria')), { ...auditoria, accion: 'anular_venta', fecha: serverTimestamp() })
   await saved(batch.commit())
 }

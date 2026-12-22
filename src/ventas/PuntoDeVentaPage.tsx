@@ -38,6 +38,7 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
   const [cobradoTexto, setCobradoTexto] = useState<string | null>(null) // null: lo cobrado sigue a la suma del ticket
   const [error, setError] = useState('')
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok'>('')
+  const [ultima, setUltima] = useState('')
 
   const suma = sumaTicket(lineas)
   const cobrado = cobradoTexto === null ? suma : (toCents(cobradoTexto) ?? 0)
@@ -61,7 +62,7 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
     try {
       armarVenta(lineas, datos) // valida antes de mostrar "guardando"
       setEstado('guardando')
-      await registrarVenta(negocioId, lineas, datos, user.uid)
+      setUltima((await registrarVenta(negocioId, lineas, datos, user.uid)) ?? '')
       setLineas([])
       setCobradoTexto(null)
       setEstado('ok')
@@ -130,7 +131,7 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
             <p className="rounded-2xl bg-[var(--pos-bg)] px-4 py-3 text-sm text-zinc-600">Ganancia real: <strong className="text-base text-[var(--green)]" data-testid="ganancia-ticket">{formatMXN(previa.gananciaRealCents)}</strong> (neto {formatMXN(previa.netoCents)} − costo {formatMXN(costo)})</p>
           )}
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {estado === 'ok' && <p role="status" className="text-sm text-green-800">Venta registrada.</p>}
+          {estado === 'ok' && <p role="status" className="text-sm text-green-800">Venta registrada.{ultima && <> <Link to={`/ventas/${ultima}`} className="underline">Ver la venta</Link></>}</p>}
           <button disabled={estado === 'guardando' || lineas.length === 0} className="min-h-12 rounded-xl bg-primary px-4 text-white disabled:opacity-50">Registrar venta</button>
         </form>
       </div>

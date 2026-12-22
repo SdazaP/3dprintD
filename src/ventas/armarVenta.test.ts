@@ -9,7 +9,7 @@ vi.mock('firebase/firestore', () => ({
   serverTimestamp: vi.fn(() => 'ts'),
   writeBatch: vi.fn(() => batch),
 }))
-const { armarVenta, lineasApartadas, registrarVenta } = await import('./armarVenta')
+const { anularVentaFiguras, armarVenta, lineasApartadas, registrarVenta } = await import('./armarVenta')
 
 const dragon = { clave: 'dragon', figuraId: 'dragon', nombre: 'Dragón', cantidad: 2, precioUnitCents: 11600, costoUnitCents: 5000, disponible: 3 }
 const datos = { cobradoCents: 23200, incluyeIva: true, ivaPct: 16, fecha: '2026-12-21', cliente: ' Juan ' }
@@ -37,4 +37,15 @@ test('registrar baja existencias o lo apartado en el mismo lote que la venta', a
   expect(batch.set).toHaveBeenCalledWith('negocios/n1/figuras/dragon', { existencias: { incremento: -2 } }, { merge: true })
   expect(batch.update).toHaveBeenCalledWith('negocios/n1/cotizaciones/c1', { 'apartadas.maceta': { incremento: -1 } })
   expect(batch.commit).toHaveBeenCalledTimes(1)
+})
+
+test('anular archiva con motivo y devuelve las unidades a donde salieron', async () => {
+  Object.values(batch).forEach((f) => f.mockClear())
+  const venta = { id: 'v1', proyecto: 'Dragón ×2, Maceta', creado: new Date(2026, 11, 21), lineas: [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 2, precioUnitCents: 1, costoUnitCents: 1 }, { figuraId: 'maceta', nombre: 'Maceta', cantidad: 1, precioUnitCents: 1, costoUnitCents: 1, cotizacionId: 'c1' }] }
+  await anularVentaFiguras('n1', venta, 'Se cobró dos veces', { uid: 'u1', email: null })
+  expect(batch.update).toHaveBeenCalledWith('negocios/n1/ventas/v1', expect.objectContaining({ eliminado: true, eliminadoMotivo: 'Se cobró dos veces' }))
+  expect(batch.set).toHaveBeenCalledWith('negocios/n1/figuras/dragon', { existencias: { incremento: 2 } }, { merge: true })
+  expect(batch.update).toHaveBeenCalledWith('negocios/n1/cotizaciones/c1', { 'apartadas.maceta': { incremento: 1 } })
+  expect(batch.set).toHaveBeenCalledWith('nueva', expect.objectContaining({ accion: 'anular_venta', entidadId: 'v1', motivo: 'Se cobró dos veces', antes: expect.objectContaining({ proyecto: 'Dragón ×2, Maceta' }) }))
+  await expect(anularVentaFiguras('n1', venta, '  ', { uid: 'u1', email: null })).rejects.toThrow(/motivo/)
 })
