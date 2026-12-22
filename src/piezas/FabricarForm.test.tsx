@@ -16,7 +16,17 @@ test('precarga carrete y gramos (por pieza × cantidad) y envía con la merma', 
   expect(screen.getByLabelText('Gramos usados')).toHaveValue('100')
   await userEvent.type(screen.getByLabelText('Merma (g)'), '15')
   await userEvent.click(screen.getByRole('button', { name: 'Confirmar fabricación' }))
-  expect(onConfirmar).toHaveBeenCalledWith([{ filamentoId: 'f1', gramos: 100, mermaGramos: 15 }])
+  expect(onConfirmar).toHaveBeenCalledWith([{ filamentoId: 'f1', gramos: 100, mermaGramos: 15 }], [{ figuraId: '', nombre: undefined, cantidad: 2 }])
+})
+
+test('cambiar las unidades recalcula los gramos', async () => {
+  const onConfirmar = vi.fn().mockResolvedValue(undefined)
+  render(<FabricarForm cot={{ ...cot, proyecto: 'Dragón', figuras: [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 2 }] }} filamentos={filamentos} onConfirmar={onConfirmar} onCancelar={() => {}} />)
+  await userEvent.clear(screen.getByLabelText('Dragón'))
+  await userEvent.type(screen.getByLabelText('Dragón'), '5')
+  expect(screen.getByLabelText('Gramos usados')).toHaveValue('250')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar fabricación' }))
+  expect(onConfirmar).toHaveBeenCalledWith([{ filamentoId: 'f1', gramos: 250, mermaGramos: 0 }], [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 5 }])
 })
 
 test('muestra el error si no alcanza el filamento', async () => {

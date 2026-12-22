@@ -63,7 +63,13 @@ function escribir(path: string, datos: Datos, merge: boolean) {
   const prev = merge ? (db().get(path) ?? {}) : {}
   const sig: Datos = { ...prev }
   for (const [k, v] of Object.entries(datos)) {
-    if (v === BORRAR) delete sig[k]
+    // update() con 'campo.sub': como Firestore, escribe dentro del mapa (un nivel basta para la app)
+    if (k.includes('.')) {
+      const [a, sub] = k.split(/\.(.+)/)
+      const mapa = { ...((prev[a] as Datos) ?? {}) }
+      mapa[sub] = v && typeof v === 'object' && '__inc' in v ? ((mapa[sub] as number) ?? 0) + (v as { __inc: number }).__inc : v
+      sig[a] = mapa
+    } else if (v === BORRAR) delete sig[k]
     else if (v === SERVER) sig[k] = new Timestamp(new Date())
     else if (v && typeof v === 'object' && '__inc' in v) sig[k] = ((prev[k] as number) ?? 0) + (v as { __inc: number }).__inc
     else sig[k] = v

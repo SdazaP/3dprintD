@@ -20,6 +20,7 @@ export type Pieza = {
   ventaId?: string
   figuras?: { figuraId: string; cantidad: number }[] // desde Fase 10: unidades de cada figura
   enExistencias?: boolean // sus unidades se venden por figura en el punto de venta, no como lote
+  apartada?: boolean // sus unidades quedaron apartadas para el cliente de la cotización
   gananciaRealCents?: number // solo vendidas
   uid?: string
   duplicadoRevisado?: boolean // el usuario decidió conservarla aunque haya otra de la misma cotización

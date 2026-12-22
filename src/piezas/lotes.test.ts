@@ -32,10 +32,29 @@ test('fabricar: un lote con el descuento por incremento, la pieza y la cotizaci�
   expect(batch.commit).toHaveBeenCalledTimes(1)
 })
 
-test('fabricar: no guarda nada si no alcanza el filamento o ya estaba fabricada', async () => {
+test('fabricar: no guarda nada si no alcanza el filamento o no sali처 ninguna unidad', async () => {
   await expect(fabricar('n1', cot, [{ filamentoId: 'f1', gramos: 500, mermaGramos: 0 }], 'u1', [rojo])).rejects.toThrow(/No alcanza/)
-  await expect(fabricar('n1', { ...cot, estado: 'fabricada' }, usos, 'u1', [rojo])).rejects.toThrow(/ya se fabric처/)
+  await expect(fabricar('n1', cot, usos, 'u1', [rojo], [{ figuraId: '', nombre: 'Drag처n', cantidad: 0 }])).rejects.toThrow(/al menos una/)
   expect(batch.commit).not.toHaveBeenCalled()
+})
+
+const conFigura = { ...cot, piezas: 2, figuras: [{ figuraId: 'dragon', nombre: 'Drag처n', cantidad: 2 }] } as Cotizacion
+
+test('fabricar sin cliente suma a existencias de la figura, y se puede repetir', async () => {
+  batch.commit.mockResolvedValue(undefined)
+  await fabricar('n1', { ...conFigura, estado: 'fabricada' }, usos, 'u1', [rojo], [{ figuraId: 'dragon', nombre: 'Drag처n', cantidad: 3 }])
+  expect(batch.set).toHaveBeenCalledWith(expect.objectContaining({ ruta: 'negocios/n1/figuras/dragon' }), { existencias: { incremento: 3 } }, { merge: true })
+  // 3 unidades de una cotizaci처n de 2: costo y precio por 3 piezas
+  expect(batch.set).toHaveBeenCalledWith(expect.objectContaining({ id: 'nuevo1' }), expect.objectContaining({ cantidad: 3, costoCotizadoCents: 7443 * 3, precioCotizadoCents: 17269 * 3, figuras: [{ figuraId: 'dragon', cantidad: 3 }], enExistencias: true }))
+  expect(batch.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), { estado: 'fabricada', piezaId: 'nuevo1' })
+})
+
+test('fabricar para un cliente aparta las unidades en la cotizaci처n', async () => {
+  batch.commit.mockResolvedValue(undefined)
+  await fabricar('n1', { ...conFigura, cliente: 'Juan' } as Cotizacion, usos, 'u1', [rojo])
+  expect(batch.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), { estado: 'fabricada', piezaId: 'nuevo1', 'apartadas.dragon': { incremento: 2 } })
+  expect(batch.set).toHaveBeenCalledWith(expect.objectContaining({ id: 'nuevo1' }), expect.objectContaining({ apartada: true, enExistencias: true }))
+  expect(batch.set).not.toHaveBeenCalledWith(expect.objectContaining({ ruta: 'negocios/n1/figuras/dragon' }), expect.anything(), expect.anything())
 })
 
 test('fabricar sin conexi처n termina aunque el servidor no confirme', async () => {

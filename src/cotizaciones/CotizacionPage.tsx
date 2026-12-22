@@ -7,6 +7,7 @@ import Resultado from '../calculadora/Resultado'
 import { useFilamentos } from '../filamentos/useFilamentos'
 import FabricarForm from '../piezas/FabricarForm'
 import { fabricar } from '../piezas/fabricar'
+import { usePiezas } from '../piezas/usePiezas'
 import EncabezadoDetalle from '../layout/EncabezadoDetalle'
 import { formatHoras } from '../lib/duracion'
 import { formatMXN } from '../lib/money'
@@ -20,10 +21,11 @@ export default function CotizacionPage() {
   const user = useAuth()!
   const navigate = useNavigate()
   const filamentos = useFilamentos()
+  const piezas = usePiezas()
   const [fabricando, setFabricando] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [error, setError] = useState('')
-  if (!lista || !filamentos) return null
+  if (!lista || !filamentos || !piezas) return null
   const c = lista.find((x) => x.id === cotizacionId)
   if (!c) return <p className="text-sm">No se encontró la cotización. <Link to="/cotizaciones" className="underline">Volver al historial</Link></p>
 
@@ -42,6 +44,10 @@ export default function CotizacionPage() {
   const datos = [c.cliente, c.creado.toLocaleDateString('es-MX'), `${c.piezas} pieza${c.piezas === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
   const e = c.entrada
   const gramos = e.materiales.reduce((t, m) => t + m.gramos, 0)
+  const fabricaciones = piezas.filter((p) => p.cotizacionId === c.id).sort((a, b) => b.creado.getTime() - a.creado.getTime())
+  const apartadas = (c.figuras ?? []).map((f) => ({ ...f, n: c.apartadas?.[f.figuraId] ?? 0 })).filter((f) => f.n > 0)
+  // Con figuras se puede fabricar las veces que haga falta; las de antes del catálogo se fabrican una vez y se venden como lote
+  const otraVez = c.estado === 'cotizada' || !!c.figuras?.length
   return (
     <div className="pb-10">
       <p className="hidden text-sm text-zinc-600 print:block">{negocio.nombre}</p>
@@ -64,18 +70,18 @@ export default function CotizacionPage() {
               cot={c}
               filamentos={filamentos}
               onCancelar={() => setFabricando(false)}
-              onConfirmar={async (usos) => {
-                await fabricar(negocio.id, c, usos, user.uid, filamentos)
+              onConfirmar={async (usos, unidades) => {
+                await fabricar(negocio.id, c, usos, user.uid, filamentos, unidades)
                 setFabricando(false)
               }}
             />
           ) : (
             <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
               <h3 className="text-lg font-semibold">Siguiente paso</h3>
-              {c.estado === 'cotizada' ? (
+              {otraVez ? (
                 <>
-                  <p className="text-lg font-semibold leading-snug">Fabricar la pieza</p>
-                  <p className="text-sm text-zinc-600">Al fabricarla se descuenta el filamento del inventario{c.usoInterno ? ' y la pieza queda como herramienta del taller.' : ' y la pieza queda lista para venderse.'}</p>
+                  <p className="text-lg font-semibold leading-snug">{c.estado === 'cotizada' ? 'Fabricar la pieza' : 'Fabricar otra vez'}</p>
+                  <p className="text-sm text-zinc-600">Al fabricarla se descuenta el filamento del inventario{c.usoInterno ? ' y la pieza queda como herramienta del taller.' : !c.figuras?.length ? ' y la pieza queda lista para venderse.' : c.cliente ? ` y las unidades quedan apartadas para ${c.cliente.replace(/\.$/, "")}.` : ' y las unidades se suman a las existencias de la figura.'}</p>
                   <button type="button" onClick={() => setFabricando(true)} className="min-h-12 rounded-xl bg-primary px-5 text-sm">Registrar fabricación</button>
                 </>
               ) : (
@@ -85,6 +91,22 @@ export default function CotizacionPage() {
                   <Link to={c.piezaId ? `/piezas/${c.piezaId}` : '/piezas'} className="grid min-h-12 place-items-center rounded-full bg-primary px-5 text-sm">Ver la pieza</Link>
                 </>
               )}
+            </section>
+          )}
+          {apartadas.length > 0 && (
+            <section aria-labelledby="apartadas" className="flex flex-col gap-2 rounded-3xl bg-white p-5">
+              <h3 id="apartadas" className="text-lg font-semibold">Apartadas para {c.cliente}</h3>
+              <ul className="text-sm">{apartadas.map((f) => <li key={f.figuraId} className="flex justify-between py-1"><span>{f.nombre}</span><span className="font-medium tabular-nums">{f.n}</span></li>)}</ul>
+            </section>
+          )}
+          {fabricaciones.length > 0 && (
+            <section aria-labelledby="fabricaciones" className="flex flex-col gap-2 rounded-3xl bg-white p-5">
+              <h3 id="fabricaciones" className="text-lg font-semibold">Fabricaciones ({fabricaciones.length})</h3>
+              <ul className="flex flex-col text-sm">
+                {fabricaciones.map((p) => (
+                  <li key={p.id}><Link to={`/piezas/${p.id}`} className="fila flex justify-between gap-3 rounded-xl px-2 py-2"><span>{p.creado.toLocaleDateString('es-MX')}</span><span className="tabular-nums">{p.cantidad} pza{p.cantidad === 1 ? '' : 's'}</span></Link></li>
+                ))}
+              </ul>
             </section>
           )}
           <section className="flex flex-col gap-2 rounded-3xl bg-white p-5">

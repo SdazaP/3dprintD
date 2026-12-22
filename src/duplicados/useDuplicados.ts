@@ -9,7 +9,7 @@ export function useDuplicados() {
   if (!piezas || !ventas) return undefined
   const porFecha = <T extends { creado: Date }>(g: { clave: string; registros: T[] }) => ({ ...g, registros: [...g.registros].sort((a, b) => a.creado.getTime() - b.creado.getTime()) })
   return {
-    piezas: duplicados(piezas, (p) => p.cotizacionId).map(porFecha),
+    piezas: duplicados(piezas, (p) => (p.figuras ? undefined : p.cotizacionId)) /* desde T31 una cotización con figuras se fabrica varias veces */.map(porFecha),
     ventas: duplicados(ventas, (v) => v.piezaId).map(porFecha),
     todasPiezas: piezas,
     todasVentas: ventas,
