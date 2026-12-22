@@ -25,7 +25,7 @@ import { sumarFiguras, type LineaEncargo } from '../figuras/sumarFiguras'
 import { formatHoras } from '../lib/duracion'
 import Resultado from './Resultado'
 
-// Con `cot` edita esa cotización: se precarga y conserva los parámetros con que se cotizó (tarifa de luz incluida)
+// Con `cot` edita esa cotización: se precarga lo capturado y se recalcula con la configuración y tarifa de luz de hoy
 export default function Calculadora({ cot }: { cot?: Cotizacion }) {
   const { config, tarifa } = useConfig()
   const filamentos = useFilamentos()
@@ -37,14 +37,14 @@ export default function Calculadora({ cot }: { cot?: Cotizacion }) {
   const figura = cot ? undefined : figuras.find((x) => x.id === params.get('figura'))
   // ?desde=<id>: cotizar de nuevo otra cotización (sus materiales, tiempos y costos) con los parámetros de hoy, como cotización nueva
   const plantilla = cot ? undefined : cots.find((x) => x.id === params.get('desde'))
-  return <Formulario key={figura?.id ?? plantilla?.id} filamentos={filamentos} figuras={figuras} figura={figura} plantilla={plantilla} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa && !cot} cot={cot} />
+  return <Formulario key={figura?.id ?? plantilla?.id} filamentos={filamentos} figuras={figuras} figura={figura} plantilla={plantilla} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa} cot={cot} />
 }
 
 const MATERIAL_NUEVO: Material = { gramos: 0, carreteCents: 0, carreteGramos: 1000 }
 
 function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, plantilla, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[]; figura?: Figura; plantilla?: Cotizacion; cot?: Cotizacion }) {
   const e0 = cot?.entrada
-  const f = useMemo(() => e0 ?? { ...config, tarifaKwhCents: kwhCents }, [e0, config, kwhCents]) // parámetros del negocio: los guardados al editar, los vigentes al cotizar
+  const f = useMemo(() => ({ ...config, tarifaKwhCents: kwhCents }), [config, kwhCents]) // parámetros del negocio: siempre los de hoy, también al editar
   const p0 = e0 ?? plantilla?.entrada // valores de captura; los parámetros del negocio (f) no se copian de la plantilla
   const [materiales, setMateriales] = useState<Material[]>(p0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO])
   const [disenoCents, setDiseno] = useState(p0?.disenoCents ?? 0)
@@ -141,7 +141,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   return (
     <div>
     {cot ? (
-      <TituloPagina titulo="Editar cotización" subtitulo={`${cot.proyecto}: se recalcula con la tarifa de luz y los costos con que se cotizó.`} />
+      <TituloPagina titulo="Editar cotización" subtitulo={`${cot.proyecto}: se recalcula con tu configuración y tarifa de luz de hoy.`} />
     ) : (
       <TituloPagina titulo="Calculadora" subtitulo="Cuánto cobrar por una pieza: material, tiempo, luz, desgaste y tu margen." />
     )}
@@ -268,6 +268,9 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
     </div>
     <div className="flex flex-col gap-4 lg:sticky lg:top-4">
       <Resultado d={d} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezasCot} />
+      {cot && cot.desglose.total !== d.total && (
+        <p role="status" className="rounded-2xl bg-white px-5 py-3 text-sm">Antes: <span className="tabular-nums">{formatMXN(cot.desglose.total)}</span> por pieza; con los parámetros de hoy: <strong className="tabular-nums">{formatMXN(d.total)}</strong>.</p>
+      )}
 
       <form onSubmit={guardar} className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">{cot ? 'Guardar cambios' : 'Guardar cotización'}</h2>
