@@ -20,6 +20,8 @@ import TituloPagina from '../layout/TituloPagina'
 import SelectCatalogo from '../catalogo/SelectCatalogo'
 import { useClientes } from '../catalogo/useClientes'
 import { guardarFiguraBase, idFigura, useFiguras, type Figura } from '../figuras/figuras'
+import { sumarFiguras, type LineaEncargo } from '../figuras/sumarFiguras'
+import { formatHoras } from '../lib/duracion'
 import Resultado from './Resultado'
 
 // Con `cot` edita esa cotización: se precarga y conserva los parámetros con que se cotizó (tarifa de luz incluida)
@@ -55,6 +57,11 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   const [cliente, setCliente] = useState(cot?.cliente ?? '')
   const [usoInterno, setUsoInterno] = useState(cot?.usoInterno ?? false)
   const [marcadaBase, setMarcadaBase] = useState<boolean | null>(null) // null: lo decide la app
+  // Encargo con dos o más figuras del catálogo: filamento y horas salen de sumarlas, y se cotiza como una sola pieza
+  const [lineas, setLineas] = useState<LineaEncargo[]>(cot?.figuras && cot.figuras.length > 1 ? cot.figuras : [])
+  const [agregar, setAgregar] = useState('')
+  const encargo = !usoInterno && lineas.length > 1
+  const suma = useMemo(() => sumarFiguras(figuras, lineas), [figuras, lineas])
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok' | 'error'>('')
   const [error, setError] = useState('')
   const { id: negocioId } = useNegocio()
@@ -64,14 +71,14 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
 
   const entrada = useMemo(
     () => ({
-        materiales,
+        materiales: encargo ? suma.materiales : materiales,
         disenoCents,
         tarifaHoraCents: f.tarifaHoraCents,
         minutosPostproceso: post,
         minutosEmpaque: empaqueMin,
         minutosSoporte: soporte,
         extras,
-        horasImpresion: horas,
+        horasImpresion: encargo ? suma.horas : horas,
         tarifaKwhCents: f.tarifaKwhCents,
         potenciaW: f.potenciaW,
         impresoraCents: f.impresoraCents,
@@ -84,13 +91,15 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
         margenPct,
         ivaPct: f.ivaPct,
       }),
-    [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, f],
+    [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, f, encargo, suma],
   )
   const d = useMemo(() => cotizar(entrada), [entrada])
   const existente = proyecto.trim() ? figuras.find((x) => x.id === idFigura(proyecto)) : undefined
   // Una figura nueva siempre toma esta cotización como base; una existente, si no es encargo de cliente o si ya era su base
-  const esBase = !usoInterno && !!proyecto.trim() && (!existente || (marcadaBase ?? (existente.baseCotizacionId === cot?.id || !cliente.trim())))
-  const figurasCot = usoInterno ? [] : [{ figuraId: idFigura(proyecto), nombre: proyecto.trim(), cantidad: Math.max(1, piezas) }]
+  const piezasCot = encargo ? 1 : Math.max(1, piezas)
+  // Un encargo no cambia la base de ninguna de sus figuras
+  const esBase = !encargo && !usoInterno && !!proyecto.trim() && (!existente || (marcadaBase ?? (existente.baseCotizacionId === cot?.id || !cliente.trim())))
+  const figurasCot = usoInterno ? [] : encargo ? lineas : [{ figuraId: idFigura(proyecto), nombre: proyecto.trim(), cantidad: piezasCot }]
 
   const setMat = (i: number, p: Partial<Material>) => setMateriales((m) => m.map((x, j) => (j === i ? { ...x, ...p } : x)))
   const setExtra = (i: number, p: Partial<Trabajador>) => setExtras((m) => m.map((x, j) => (j === i ? { ...x, ...p } : x)))
@@ -101,7 +110,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
     setError('')
     if (cot) {
       try {
-        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas), figuras: figurasCot }, { uid: user.uid, email: user.email }, esBase)
+        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot }, { uid: user.uid, email: user.email }, esBase)
         navigate(`/cotizaciones/${cot.id}`)
       } catch (err) {
         setError(err instanceof Error && err.message.includes('fabricó') ? err.message : 'No se pudo guardar. Intenta de nuevo.')
@@ -114,7 +123,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
       const batch = writeBatch(db)
       const ref = doc(collection(db, 'negocios', negocioId, 'cotizaciones'))
       batch.set(ref, {
-        proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas), figuras: figurasCot, estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
+        proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot, estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
       })
       if (esBase) guardarFiguraBase(batch, negocioId, proyecto, ref.id, { entrada, desglose: d })
       await saved(batch.commit())
@@ -139,6 +148,52 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
         </p>
       )}
 
+      {figuras.length > 0 && !usoInterno && (
+        <section aria-labelledby="encargo" className="flex flex-col gap-3 rounded-3xl bg-white p-5">
+          <h2 id="encargo" className="text-lg font-semibold">Varias figuras</h2>
+          <p className="text-sm text-zinc-600">Para un encargo con figuras del catálogo: con dos o más, el filamento y la impresión se suman solos y se cotiza todo junto.</p>
+          {lineas.map((l, i) => (
+            <div key={l.figuraId} className="grid grid-cols-[1fr_auto] items-end gap-3">
+              <CampoNumero etiqueta={l.nombre} unidad="pzas" valor={l.cantidad} onCambio={(v) => setLineas((x) => x.map((y, j) => (j === i ? { ...y, cantidad: Math.max(0, Math.round(v)) } : y)))} />
+              <button type="button" aria-label={`Quitar ${l.nombre}`} onClick={() => setLineas((x) => x.filter((_, j) => j !== i))} className="min-h-11 px-1 text-sm underline">Quitar</button>
+            </div>
+          ))}
+          <div className="flex gap-2">
+            <label className="flex flex-1 flex-col gap-1 text-sm">
+              Figura del catálogo
+              <select value={agregar} onChange={(e) => setAgregar(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base">
+                <option value="">Elegir figura…</option>
+                {figuras.filter((x) => !lineas.some((l) => l.figuraId === x.id)).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={!agregar}
+              onClick={() => {
+                const x = figuras.find((y) => y.id === agregar)!
+                setLineas((l) => [...l, { figuraId: x.id, nombre: x.nombre, cantidad: 1 }])
+                setAgregar('')
+              }}
+              className="min-h-11 self-end whitespace-nowrap rounded-xl border border-zinc-300 px-4 text-sm disabled:opacity-50"
+            >
+              + Agregar figura
+            </button>
+          </div>
+          {lineas.length === 1 && <p className="text-sm text-zinc-600">Agrega otra figura para cotizarlas juntas. Para una sola figura basta con escribir su nombre al guardar.</p>}
+        </section>
+      )}
+
+      {encargo ? (
+        <section aria-labelledby="suma" className="flex flex-col gap-2 rounded-3xl bg-white p-5">
+          <h2 id="suma" className="text-lg font-semibold">Material e impresión del encargo</h2>
+          <ul className="text-sm">
+            {suma.materiales.map((m, i) => (
+              <li key={i} className="flex justify-between py-1"><span>{nombreFilamento(filamentos.find((x) => x.id === m.filamentoId) ?? { marca: 'Carrete', material: '', color: `${i + 1}` })}</span><span className="tabular-nums">{m.gramos} g</span></li>
+            ))}
+          </ul>
+          <p className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-medium"><span>Total</span><span className="tabular-nums" data-testid="suma-total">{suma.materiales.reduce((t, m) => t + m.gramos, 0)} g · {formatHoras(suma.horas)}</span></p>
+        </section>
+      ) : (
       <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">Material</h2>
         {materiales.map((m, i) => (
@@ -175,11 +230,12 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
         <button type="button" onClick={() => setMateriales((m) => [...m, MATERIAL_NUEVO])} className="self-start text-sm underline">+ Multicolor: agregar filamento</button>
         <CampoNumero etiqueta="Diseño" unidad="$" dinero valor={disenoCents} onCambio={setDiseno} />
       </section>
+      )}
 
       <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">Tiempo</h2>
         <div className="grid grid-cols-2 gap-3">
-          <CampoDuracion etiqueta="Impresión" valor={horas} onCambio={setHoras} />
+          {!encargo && <CampoDuracion etiqueta="Impresión" valor={horas} onCambio={setHoras} />}
           <CampoNumero etiqueta="Post-procesado" unidad="min" valor={post} onCambio={setPost} />
           <CampoNumero etiqueta="Empaque" unidad="min" valor={empaqueMin} onCambio={setEmpaqueMin} />
           <CampoNumero etiqueta="Soporte al cliente" unidad="min" valor={soporte} onCambio={setSoporte} />
@@ -200,13 +256,13 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
           <CampoNumero etiqueta="Otros (tornillos, extras)" unidad="$" dinero valor={otrosCents} onCambio={setOtros} />
           <CampoNumero etiqueta="Envío (solo referencia)" unidad="$" dinero valor={envioCents} onCambio={setEnvio} />
           <CampoNumero etiqueta="Margen" unidad="%" valor={margenPct} onCambio={setMargen} />
-          <CampoNumero etiqueta="Cantidad de piezas" valor={piezas} onCambio={setPiezas} />
+          {!encargo && <CampoNumero etiqueta="Cantidad de piezas" valor={piezas} onCambio={setPiezas} />}
         </div>
       </section>
 
     </div>
     <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-      <Resultado d={d} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezas} />
+      <Resultado d={d} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezasCot} />
 
       <form onSubmit={guardar} className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">{cot ? 'Guardar cambios' : 'Guardar cotización'}</h2>
@@ -214,12 +270,12 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
           <div className="flex flex-col gap-1 text-sm">
           <label className="flex flex-col gap-1">
             Nombre del proyecto
-            <input value={proyecto} onChange={(e) => setProyecto(e.target.value)} list="figuras-lista" aria-describedby={!usoInterno && proyecto.trim() ? "figura-nota" : undefined} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" />
+            <input value={proyecto} onChange={(e) => setProyecto(e.target.value)} list="figuras-lista" aria-describedby={!usoInterno && !encargo && proyecto.trim() ? "figura-nota" : undefined} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" />
           </label>
             <datalist id="figuras-lista">{figuras.map((x) => <option key={x.id} value={x.nombre} />)}</datalist>
-            {!usoInterno && proyecto.trim() && <span id="figura-nota" className="text-zinc-600">{existente ? `Figura del catálogo: ${existente.nombre}` : 'Figura nueva: se agrega al catálogo de figuras con esta cotización como base.'}</span>}
+            {!usoInterno && !encargo && proyecto.trim() && <span id="figura-nota" className="text-zinc-600">{existente ? `Figura del catálogo: ${existente.nombre}` : 'Figura nueva: se agrega al catálogo de figuras con esta cotización como base.'}</span>}
           </div>
-          {existente && !usoInterno && (
+          {existente && !usoInterno && !encargo && (
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={esBase} onChange={(e) => setMarcadaBase(e.target.checked)} /><span>Usar como cotización base de la figura<span className="block text-zinc-600">Su costo y precio por unidad se usan al producir para existencias y en el punto de venta.</span></span></label>
           )}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={usoInterno} onChange={(e) => setUsoInterno(e.target.checked)} /><span>Para el taller (uso interno)<span className="block text-zinc-600">Herramienta propia: descuenta filamento al fabricarla, pero no se vende.</span></span></label>

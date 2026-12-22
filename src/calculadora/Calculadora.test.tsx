@@ -150,3 +150,31 @@ test('el encargo de un cliente no cambia la base de una figura existente, salvo 
   expect(lote.set).toHaveBeenCalledWith('negocios/n1/figuras/dragon', expect.objectContaining({ nombre: 'Dragón' }), { merge: true })
   figs.lista = []
 })
+
+test('un encargo con dos figuras suma su filamento y se cotiza igual que capturándolo a mano', async () => {
+  const mat = (gramos: number) => [{ gramos, carreteCents: 50000, carreteGramos: 1000 }]
+  figs.lista = [
+    { ...dragon, id: 'dragon', nombre: 'Dragón', materiales: mat(30), horas: 0 },
+    { ...dragon, id: 'maceta', nombre: 'Maceta', materiales: mat(40), horas: 0 },
+  ]
+  lote.set.mockClear()
+  ver()
+  for (const id of ['dragon', 'maceta']) {
+    await userEvent.selectOptions(screen.getByLabelText('Figura del catálogo'), id)
+    await userEvent.click(screen.getByRole('button', { name: '+ Agregar figura' }))
+  }
+  await userEvent.clear(screen.getByLabelText('Maceta (pzas)'))
+  await userEvent.type(screen.getByLabelText('Maceta (pzas)'), '1')
+  expect(screen.getByTestId('suma-total')).toHaveTextContent('70 g')
+  await userEvent.clear(screen.getByLabelText('Dragón (pzas)'))
+  await userEvent.type(screen.getByLabelText('Dragón (pzas)'), '2')
+  // 60 g + 40 g del mismo carrete = los 100 g de $500/1000 g del caso a mano
+  expect(screen.getByTestId('suma-total')).toHaveTextContent('100 g')
+  expect(screen.getByTestId('total').textContent).toContain('116.00')
+  expect(screen.queryByLabelText('Cantidad de piezas')).not.toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Pedido feria')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ piezas: 1, figuras: [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 2 }, { figuraId: 'maceta', nombre: 'Maceta', cantidad: 1 }] }))
+  expect(lote.set).not.toHaveBeenCalledWith(expect.stringContaining('figuras/'), expect.anything(), expect.anything())
+  figs.lista = []
+})
