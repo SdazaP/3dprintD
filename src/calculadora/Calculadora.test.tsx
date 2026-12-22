@@ -205,3 +205,14 @@ test('al editar avisa cuánto cambió el precio con los parámetros de hoy', () 
   expect(screen.getByText(/Antes:/)).toHaveTextContent(mxn(cotizar(entrada).total))
   expect(screen.getByText(/Antes:/)).toHaveTextContent(mxn(cotizar({ ...entrada, tarifaKwhCents: 200 }).total))
 })
+
+test('al editar, el material toma el precio de hoy de su carrete; uno acabado se queda como se cotizó', () => {
+  inv.lista = [
+    { id: 'f1', marca: 'Sunlu', material: 'PLA', color: 'Rojo', carreteGramos: 1000, costoCents: 60000, restanteGramos: 500 },
+    { id: 'f2', marca: 'eSun', material: 'PLA', color: 'Negro', carreteGramos: 1000, costoCents: 70000, restanteGramos: 0 },
+  ]
+  const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 100, carreteCents: 50000, carreteGramos: 1000, filamentoId: 'f1' }, { gramos: 10, carreteCents: 40000, carreteGramos: 1000, filamentoId: 'f2' }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, margenPct: 100 }
+  ver({ id: 'c1', proyecto: 'Maceta', cliente: '', entrada, desglose: cotizar(entrada), piezas: 1, estado: 'cotizada', creado: new Date() })
+  expect(screen.getAllByLabelText('$ por carrete').map((e) => (e as HTMLInputElement).value)).toEqual(['600.00', '400.00'])
+  inv.lista = []
+})

@@ -46,7 +46,13 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   const e0 = cot?.entrada
   const f = useMemo(() => ({ ...config, tarifaKwhCents: kwhCents }), [config, kwhCents]) // parámetros del negocio: siempre los de hoy, también al editar
   const p0 = e0 ?? plantilla?.entrada // valores de captura; los parámetros del negocio (f) no se copian de la plantilla
-  const [materiales, setMateriales] = useState<Material[]>(p0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO])
+  // Cada material elegido del inventario toma el precio y peso de hoy de ese carrete; si se acabó o se archivó, se queda como se cotizó
+  const [materiales, setMateriales] = useState<Material[]>(() =>
+    (p0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO]).map((m) => {
+      const c = filamentos.find((x) => x.id === m.filamentoId && x.restanteGramos > 0)
+      return c ? { ...m, carreteCents: c.costoCents, carreteGramos: c.carreteGramos } : m
+    }),
+  )
   const [disenoCents, setDiseno] = useState(p0?.disenoCents ?? 0)
   const [post, setPost] = useState(p0?.minutosPostproceso ?? 0)
   const [empaqueMin, setEmpaqueMin] = useState(p0?.minutosEmpaque ?? 0)
