@@ -15,7 +15,7 @@ export default function PiezasPage() {
 
   const filtradas = filtrarPiezas(lista, filtro)
   const visibles = filtradas.slice(0, limite)
-  const porVender = lista.filter((p) => p.estado === 'fabricada').length
+  const porVender = lista.filter((p) => p.estado === 'fabricada' && !p.enExistencias).length
   const cambiar = (f: Partial<FiltroPiezas>) => {
     setFiltro((p) => ({ ...p, ...f }))
     setLimite(PAGINA)

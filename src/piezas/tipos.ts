@@ -18,6 +18,8 @@ export type Pieza = {
   luzCents?: number
   estado: 'fabricada' | 'vendida' | 'interna' // interna: herramienta del taller, no se vende
   ventaId?: string
+  figuras?: { figuraId: string; cantidad: number }[] // desde Fase 10: unidades de cada figura
+  enExistencias?: boolean // sus unidades se venden por figura en el punto de venta, no como lote
   gananciaRealCents?: number // solo vendidas
   uid?: string
   duplicadoRevisado?: boolean // el usuario decidió conservarla aunque haya otra de la misma cotización

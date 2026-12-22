@@ -88,7 +88,7 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
     )
   }
 
-  const porVender = piezas.filter((p) => p.estado === 'fabricada')
+  const porVender = piezas.filter((p) => p.estado === 'fabricada' && !p.enExistencias)
   // El filamento ya cuenta en lo invertido: las herramientas solo se informan, no se restan del balance
   const internas = piezas.filter((p) => p.estado === 'interna')
   const materialInterno = internas.reduce((t, p) => t + (p.costoMaterialRealCents ?? p.costoRealCents), 0)
