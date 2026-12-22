@@ -12,6 +12,7 @@ export type Cotizacion = {
   desglose: Desglose
   piezas: number
   estado: string
+  figuras?: { figuraId: string; nombre: string; cantidad: number }[] // desde T29; las de uso interno no llevan
   usoInterno?: boolean // herramienta para el taller: se fabrica pero no se vende
   piezaId?: string // la pieza fabricada a partir de esta cotización
   creado: Date

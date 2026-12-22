@@ -8,24 +8,25 @@ import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import { cotizar } from '../lib/cotizador'
 import { NegocioContext } from '../negocio/context'
 
-const addDoc = vi.fn().mockResolvedValue(undefined)
 const inv = vi.hoisted(() => ({ lista: [] as unknown[] }))
 vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('../catalogo/useClientes', () => ({ useClientes: () => [{ id: 'ana', nombre: 'Ana' }, { id: 'juan', nombre: 'Juan' }] }))
 const lote = vi.hoisted(() => ({ update: vi.fn(), set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('firebase/firestore', () => ({
-  addDoc: (...a: unknown[]) => addDoc(...a), collection: vi.fn(() => 'col'), serverTimestamp: vi.fn(() => 'ts'),
+  collection: vi.fn(() => 'col'), serverTimestamp: vi.fn(() => 'ts'),
   doc: vi.fn((_db: unknown, ...ruta: string[]) => ruta.join('/')), writeBatch: () => lote,
 }))
 vi.mock('../config/useConfig', () => ({
   useConfig: () => ({ config: CONFIG_INICIAL, tarifa: { id: 't', kwhCents: 200, cp: '90370', fecha: new Date() } }),
 }))
 vi.mock('../filamentos/useFilamentos', () => ({ useFilamentos: () => inv.lista }))
+const figs = vi.hoisted(() => ({ lista: [] as unknown[] }))
+vi.mock('../figuras/figuras', async (orig) => ({ ...(await orig<object>()), useFiguras: () => figs.lista }))
 const { default: Calculadora } = await import('./Calculadora')
 
-const ver = (cot?: Cotizacion) =>
+const ver = (cot?: Cotizacion, url = '/calculadora') =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <AuthContext value={{ uid: 'u1' } as never}>
         <NegocioContext value={{ id: 'n1', nombre: 'N', propietarioUid: 'u1', miembroUids: ['u1'] }}>
           <Calculadora cot={cot} />
@@ -62,10 +63,12 @@ test('guarda la cotización con entrada, desglose y piezas; sin nombre no se pue
   expect(boton).toBeDisabled()
   await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Dragón')
   await userEvent.click(boton)
-  expect(addDoc).toHaveBeenCalledWith(
-    'col',
-    expect.objectContaining({ proyecto: 'Dragón', piezas: 1, estado: 'cotizada', desglose: expect.objectContaining({ total: 11600 }), entrada: expect.objectContaining({ tarifaKwhCents: 200 }) }),
+  expect(lote.set).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ proyecto: 'Dragón', piezas: 1, estado: 'cotizada', figuras: [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 1 }], desglose: expect.objectContaining({ total: 11600 }), entrada: expect.objectContaining({ tarifaKwhCents: 200 }) }),
   )
+  // figura nueva: esta cotización queda como su base, en el mismo lote
+  expect(lote.set).toHaveBeenCalledWith('negocios/n1/figuras/dragon', expect.objectContaining({ nombre: 'Dragón', precioUnitCents: 11600, materiales: [expect.objectContaining({ gramos: 100 })] }), { merge: true })
 })
 
 test('elegir un carrete del inventario rellena y muestra su costo y peso', async () => {
@@ -86,7 +89,6 @@ test('editar precarga la cotización, conserva su tarifa de luz y guarda la vers
   await userEvent.clear(screen.getByLabelText('Cantidad de piezas'))
   await userEvent.type(screen.getByLabelText('Cantidad de piezas'), '2')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
-  expect(addDoc).not.toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Maceta' }))
   expect(lote.update).toHaveBeenCalledWith('negocios/n1/cotizaciones/c1', expect.objectContaining({ piezas: 2, entrada: expect.objectContaining({ tarifaKwhCents: 150 }) }))
   expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accion: 'editar', entidadId: 'c1', antes: expect.objectContaining({ piezas: 1 }) }))
 })
@@ -97,7 +99,8 @@ test('"Para el taller" oculta el cliente y guarda la cotización como uso intern
   await userEvent.click(screen.getByRole('checkbox', { name: /Para el taller/ }))
   expect(screen.queryByLabelText('Cliente (opcional)')).not.toBeInTheDocument()
   await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
-  expect(addDoc).toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Soporte de carretes', usoInterno: true, cliente: '' }))
+  expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ proyecto: 'Soporte de carretes', usoInterno: true, cliente: '', figuras: [] }))
+  expect(lote.set).not.toHaveBeenCalledWith('negocios/n1/figuras/soporte-de-carretes', expect.anything(), expect.anything())
 })
 
 test('el cliente se elige del catálogo y es opcional', async () => {
@@ -106,7 +109,7 @@ test('el cliente se elige del catálogo y es opcional', async () => {
   await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Llavero')
   await userEvent.selectOptions(screen.getByLabelText('Cliente (opcional)'), 'Juan')
   await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
-  expect(addDoc).toHaveBeenCalledWith('col', expect.objectContaining({ proyecto: 'Llavero', cliente: 'Juan' }))
+  expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ proyecto: 'Llavero', cliente: 'Juan' }))
 })
 
 test('2 h 30 min de impresión cuestan lo mismo que 2.5 h', async () => {
@@ -118,4 +121,32 @@ test('2 h 30 min de impresión cuestan lo mismo que 2.5 h', async () => {
   const esperado = cotizar({ ...CONFIG_INICIAL, materiales: [{ gramos: 0, carreteCents: 0, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 2.5, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, empaqueCents: 0, margenPct: CONFIG_INICIAL.margenPct } as never).electricidad
   expect(esperado).toBeGreaterThan(0)
   expect(screen.getByText('Electricidad').parentElement!.textContent).toContain((esperado / 100).toFixed(2))
+})
+
+const dragon = { id: 'dragon', nombre: 'Dragón', materiales: [{ gramos: 55, carreteCents: 50000, carreteGramos: 1000 }], horas: 3.5, baseCotizacionId: 'c0', costoUnitCents: 7000, precioUnitCents: 16000, existencias: 0 }
+
+test('cotizar de nuevo una figura del catálogo la precarga', () => {
+  figs.lista = [dragon]
+  ver(undefined, '/calculadora?figura=dragon')
+  expect(screen.getByLabelText('Nombre del proyecto')).toHaveValue('Dragón')
+  expect(screen.getByLabelText('Gramos')).toHaveValue('55')
+  expect(screen.getByLabelText('Horas')).toHaveValue('3')
+  expect(screen.getByLabelText('Minutos')).toHaveValue('30')
+  expect(screen.getByText('Figura del catálogo: Dragón')).toBeInTheDocument()
+  figs.lista = []
+})
+
+test('el encargo de un cliente no cambia la base de una figura existente, salvo que se marque', async () => {
+  figs.lista = [dragon]
+  lote.set.mockClear()
+  ver(undefined, '/calculadora?figura=dragon')
+  await userEvent.selectOptions(screen.getByLabelText('Cliente (opcional)'), 'Juan')
+  const base = screen.getByRole('checkbox', { name: /cotización base/ })
+  expect(base).not.toBeChecked()
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(lote.set).not.toHaveBeenCalledWith('negocios/n1/figuras/dragon', expect.anything(), expect.anything())
+  await userEvent.click(base)
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(lote.set).toHaveBeenCalledWith('negocios/n1/figuras/dragon', expect.objectContaining({ nombre: 'Dragón' }), { merge: true })
+  figs.lista = []
 })

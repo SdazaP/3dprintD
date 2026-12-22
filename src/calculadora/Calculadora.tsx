@@ -1,6 +1,6 @@
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
+import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/context'
 import CampoDuracion from '../config/CampoDuracion'
 import CampoNumero from '../config/CampoNumero'
@@ -19,36 +19,42 @@ import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import TituloPagina from '../layout/TituloPagina'
 import SelectCatalogo from '../catalogo/SelectCatalogo'
 import { useClientes } from '../catalogo/useClientes'
+import { guardarFiguraBase, idFigura, useFiguras, type Figura } from '../figuras/figuras'
 import Resultado from './Resultado'
 
 // Con `cot` edita esa cotización: se precarga y conserva los parámetros con que se cotizó (tarifa de luz incluida)
 export default function Calculadora({ cot }: { cot?: Cotizacion }) {
   const { config, tarifa } = useConfig()
   const filamentos = useFilamentos()
-  if (config === undefined || tarifa === undefined || filamentos === undefined) return null
-  return <Formulario filamentos={filamentos} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa && !cot} cot={cot} />
+  const figuras = useFiguras()
+  const [params] = useSearchParams()
+  if (config === undefined || tarifa === undefined || filamentos === undefined || figuras === undefined) return null
+  // ?figura=<id>: cotizar de nuevo una figura del catálogo con los precios de hoy
+  const figura = cot ? undefined : figuras.find((x) => x.id === params.get('figura'))
+  return <Formulario key={figura?.id} filamentos={filamentos} figuras={figuras} figura={figura} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa && !cot} cot={cot} />
 }
 
 const MATERIAL_NUEVO: Material = { gramos: 0, carreteCents: 0, carreteGramos: 1000 }
 
-function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; cot?: Cotizacion }) {
+function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[]; figura?: Figura; cot?: Cotizacion }) {
   const e0 = cot?.entrada
   const f = useMemo(() => e0 ?? { ...config, tarifaKwhCents: kwhCents }, [e0, config, kwhCents]) // parámetros del negocio: los guardados al editar, los vigentes al cotizar
-  const [materiales, setMateriales] = useState<Material[]>(e0?.materiales ?? [MATERIAL_NUEVO])
+  const [materiales, setMateriales] = useState<Material[]>(e0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO])
   const [disenoCents, setDiseno] = useState(e0?.disenoCents ?? 0)
   const [post, setPost] = useState(e0?.minutosPostproceso ?? 0)
   const [empaqueMin, setEmpaqueMin] = useState(e0?.minutosEmpaque ?? 0)
   const [soporte, setSoporte] = useState(e0?.minutosSoporte ?? 0)
   const [extras, setExtras] = useState<Trabajador[]>(e0?.extras ?? [])
-  const [horas, setHoras] = useState(e0?.horasImpresion ?? 0)
+  const [horas, setHoras] = useState(e0?.horasImpresion ?? figura?.horas ?? 0)
   const [envioCents, setEnvio] = useState(e0?.envioCents ?? 0)
   const [otrosCents, setOtros] = useState(e0?.otrosCents ?? 0)
   const [empaqueCents, setEmpaqueCents] = useState(e0?.empaqueCents ?? config.empaqueCents)
   const [margenPct, setMargen] = useState(e0?.margenPct ?? config.margenPct)
   const [piezas, setPiezas] = useState(cot?.piezas ?? 1)
-  const [proyecto, setProyecto] = useState(cot?.proyecto ?? '')
+  const [proyecto, setProyecto] = useState(cot?.proyecto ?? figura?.nombre ?? '')
   const [cliente, setCliente] = useState(cot?.cliente ?? '')
   const [usoInterno, setUsoInterno] = useState(cot?.usoInterno ?? false)
+  const [marcadaBase, setMarcadaBase] = useState<boolean | null>(null) // null: lo decide la app
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok' | 'error'>('')
   const [error, setError] = useState('')
   const { id: negocioId } = useNegocio()
@@ -81,6 +87,10 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
     [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, f],
   )
   const d = useMemo(() => cotizar(entrada), [entrada])
+  const existente = proyecto.trim() ? figuras.find((x) => x.id === idFigura(proyecto)) : undefined
+  // Una figura nueva siempre toma esta cotización como base; una existente, si no es encargo de cliente o si ya era su base
+  const esBase = !usoInterno && !!proyecto.trim() && (!existente || (marcadaBase ?? (existente.baseCotizacionId === cot?.id || !cliente.trim())))
+  const figurasCot = usoInterno ? [] : [{ figuraId: idFigura(proyecto), nombre: proyecto.trim(), cantidad: Math.max(1, piezas) }]
 
   const setMat = (i: number, p: Partial<Material>) => setMateriales((m) => m.map((x, j) => (j === i ? { ...x, ...p } : x)))
   const setExtra = (i: number, p: Partial<Trabajador>) => setExtras((m) => m.map((x, j) => (j === i ? { ...x, ...p } : x)))
@@ -91,7 +101,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
     setError('')
     if (cot) {
       try {
-        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas) }, { uid: user.uid, email: user.email })
+        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas), figuras: figurasCot }, { uid: user.uid, email: user.email }, esBase)
         navigate(`/cotizaciones/${cot.id}`)
       } catch (err) {
         setError(err instanceof Error && err.message.includes('fabricó') ? err.message : 'No se pudo guardar. Intenta de nuevo.')
@@ -101,9 +111,13 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
     }
     try {
       // Se guarda la entrada completa (con la tarifa de luz vigente) y el desglose: cambiar parámetros después no altera cotizaciones pasadas
-      await saved(addDoc(collection(db, 'negocios', negocioId, 'cotizaciones'), {
-        proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas), estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
-      }))
+      const batch = writeBatch(db)
+      const ref = doc(collection(db, 'negocios', negocioId, 'cotizaciones'))
+      batch.set(ref, {
+        proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: Math.max(1, piezas), figuras: figurasCot, estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
+      })
+      if (esBase) guardarFiguraBase(batch, negocioId, proyecto, ref.id, { entrada, desglose: d })
+      await saved(batch.commit())
       setEstado('ok')
     } catch {
       setEstado('error')
@@ -197,7 +211,17 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, cot }: { config: 
       <form onSubmit={guardar} className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">{cot ? 'Guardar cambios' : 'Guardar cotización'}</h2>
         <div className="grid grid-cols-1 gap-3">
-          <label className="flex flex-col gap-1 text-sm">Nombre del proyecto<input value={proyecto} onChange={(e) => setProyecto(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
+          <div className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1">
+            Nombre del proyecto
+            <input value={proyecto} onChange={(e) => setProyecto(e.target.value)} list="figuras-lista" aria-describedby={!usoInterno && proyecto.trim() ? "figura-nota" : undefined} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" />
+          </label>
+            <datalist id="figuras-lista">{figuras.map((x) => <option key={x.id} value={x.nombre} />)}</datalist>
+            {!usoInterno && proyecto.trim() && <span id="figura-nota" className="text-zinc-600">{existente ? `Figura del catálogo: ${existente.nombre}` : 'Figura nueva: se agrega al catálogo de figuras con esta cotización como base.'}</span>}
+          </div>
+          {existente && !usoInterno && (
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={esBase} onChange={(e) => setMarcadaBase(e.target.checked)} /><span>Usar como cotización base de la figura<span className="block text-zinc-600">Su costo y precio por unidad se usan al producir para existencias y en el punto de venta.</span></span></label>
+          )}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={usoInterno} onChange={(e) => setUsoInterno(e.target.checked)} /><span>Para el taller (uso interno)<span className="block text-zinc-600">Herramienta propia: descuenta filamento al fabricarla, pero no se vende.</span></span></label>
           {!usoInterno && <SelectCatalogo etiqueta="Cliente (opcional)" col="clientes" opciones={clientes} valor={cliente} onCambio={setCliente} textoNuevo="+ Nuevo cliente…" sinValor="Sin cliente" />}
         </div>
