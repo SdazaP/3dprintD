@@ -12,6 +12,8 @@ import EncabezadoDetalle from '../layout/EncabezadoDetalle'
 import { formatHoras } from '../lib/duracion'
 import { formatMXN } from '../lib/money'
 import { useNegocio } from '../negocio/context'
+import { liberarApartadas } from './liberarApartadas'
+import LiberarForm from './LiberarForm'
 import { useCotizaciones } from './useCotizaciones'
 
 export default function CotizacionPage() {
@@ -24,6 +26,7 @@ export default function CotizacionPage() {
   const piezas = usePiezas()
   const [fabricando, setFabricando] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
+  const [liberando, setLiberando] = useState(false)
   const [error, setError] = useState('')
   if (!lista || !filamentos || !piezas) return null
   const c = lista.find((x) => x.id === cotizacionId)
@@ -47,6 +50,7 @@ export default function CotizacionPage() {
   const fabricaciones = piezas.filter((p) => p.cotizacionId === c.id).sort((a, b) => b.creado.getTime() - a.creado.getTime())
   const apartadas = (c.figuras ?? []).map((f) => ({ ...f, n: c.apartadas?.[f.figuraId] ?? 0 })).filter((f) => f.n > 0)
   // Con figuras se puede fabricar las veces que haga falta; las de antes del catálogo se fabrican una vez y se venden como lote
+  const liberadas = Object.values(c.liberadas ?? {}).reduce((s, n) => s + n, 0)
   const otraVez = c.estado === 'cotizada' || !!c.figuras?.length
   return (
     <div className="pb-10">
@@ -96,8 +100,25 @@ export default function CotizacionPage() {
           {apartadas.length > 0 && (
             <section aria-labelledby="apartadas" className="flex flex-col gap-2 rounded-3xl bg-white p-5">
               <h3 id="apartadas" className="text-lg font-semibold">Apartadas para {c.cliente}</h3>
-              <ul className="text-sm">{apartadas.map((f) => <li key={f.figuraId} className="flex justify-between py-1"><span>{f.nombre}</span><span className="font-medium tabular-nums">{f.n}</span></li>)}</ul>
+              {liberando ? (
+                <LiberarForm
+                  apartadas={apartadas}
+                  onCancelar={() => setLiberando(false)}
+                  onConfirmar={async (cantidades, motivo) => {
+                    await liberarApartadas(negocio.id, c, cantidades, motivo, { uid: user.uid, email: user.email })
+                    setLiberando(false)
+                  }}
+                />
+              ) : (
+                <>
+                  <ul className="text-sm">{apartadas.map((f) => <li key={f.figuraId} className="flex justify-between py-1"><span>{f.nombre}</span><span className="font-medium tabular-nums">{f.n}</span></li>)}</ul>
+                  <button type="button" onClick={() => setLiberando(true)} className="min-h-11 self-start rounded-xl border border-zinc-300 px-4 text-sm">Liberar a existencias</button>
+                </>
+              )}
             </section>
+          )}
+          {apartadas.length === 0 && liberadas > 0 && (
+            <p role="status" className="rounded-3xl bg-white p-5 text-sm">Encargo liberado: {liberadas} unidad{liberadas === 1 ? '' : 'es'} pasaron a existencias.</p>
           )}
           {fabricaciones.length > 0 && (
             <section aria-labelledby="fabricaciones" className="flex flex-col gap-2 rounded-3xl bg-white p-5">

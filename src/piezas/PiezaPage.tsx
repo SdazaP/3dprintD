@@ -105,7 +105,7 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
       )}
 
       {pieza.estado === 'fabricada' && (pieza.enExistencias ? (
-        <p className="rounded-2xl bg-white p-5 text-sm">{pieza.apartada ? <>Sus unidades están apartadas para {pieza.cliente} en <Link to={`/cotizaciones/${pieza.cotizacionId}`} className="underline">su cotización</Link>; se venden por unidad.</> : <>Sus unidades están en <Link to="/figuras" className="underline">existencias de figuras</Link>; se venden por unidad.</>}</p>
+        <p className="rounded-2xl bg-white p-5 text-sm">{pieza.apartada ? <>Se fabricó para {pieza.cliente}: lo apartado se ve en <Link to={`/cotizaciones/${pieza.cotizacionId}`} className="underline">su cotización</Link> y se vende por unidad.</> : <>Sus unidades están en <Link to="/figuras" className="underline">existencias de figuras</Link>; se venden por unidad.</>}</p>
       ) : <VenderForm pieza={pieza} ivaPct={ivaPct} />)}
       <FilamentoUsado pieza={pieza} cot={cot} />
       </div>

@@ -16,6 +16,7 @@ export type Cotizacion = {
   usoInterno?: boolean // herramienta para el taller: se fabrica pero no se vende
   piezaId?: string // la última pieza fabricada a partir de esta cotización (desde T31 puede haber varias)
   apartadas?: Record<string, number> // unidades fabricadas para el cliente, por figuraId, aún sin vender
+  liberadas?: Record<string, number> // apartadas que pasaron a existencias porque el cliente no las compró
   creado: Date
 }
 
