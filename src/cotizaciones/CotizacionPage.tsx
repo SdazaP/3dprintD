@@ -112,7 +112,10 @@ export default function CotizacionPage() {
               ) : (
                 <>
                   <ul className="text-sm">{apartadas.map((f) => <li key={f.figuraId} className="flex justify-between py-1"><span>{f.nombre}</span><span className="font-medium tabular-nums">{f.n}</span></li>)}</ul>
-                  <button type="button" onClick={() => setLiberando(true)} className="min-h-11 self-start rounded-xl border border-zinc-300 px-4 text-sm">Liberar a existencias</button>
+                  <div className="flex flex-wrap gap-2">
+                    <Link to={`/venta?cotizacion=${c.id}`} className="grid min-h-11 place-items-center rounded-xl bg-primary px-4 text-sm">Vender lo apartado</Link>
+                    <button type="button" onClick={() => setLiberando(true)} className="min-h-11 rounded-xl border border-zinc-300 px-4 text-sm">Liberar a existencias</button>
+                  </div>
                 </>
               )}
             </section>

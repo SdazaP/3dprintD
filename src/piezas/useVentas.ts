@@ -5,7 +5,8 @@ import { useNegocio } from '../negocio/context'
 
 export type Venta = {
   id: string
-  piezaId: string
+  piezaId?: string // ventas por lote (antes de la Fase 10)
+  lineas?: { figuraId: string; nombre: string; cantidad: number; precioUnitCents: number; costoUnitCents: number; cotizacionId?: string }[] // punto de venta
   proyecto: string
   cliente?: string
   fecha: string

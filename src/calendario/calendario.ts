@@ -75,7 +75,7 @@ export function armarEventos({ cotizaciones, piezas, ventas, inversiones }: Fuen
   return [
     ...cotizaciones.map((c) => ({ id: `c-${c.id}`, tipo: 'cotizacion' as const, fecha: diaLocal(c.creado), titulo: c.proyecto, montoCents: (c.usoInterno ? c.desglose.subtotal : c.desglose.total) * c.piezas, href: `/cotizaciones/${c.id}` })),
     ...piezas.map((p) => ({ id: `p-${p.id}`, tipo: 'fabricacion' as const, fecha: diaLocal(p.creado), titulo: p.proyecto, montoCents: p.costoRealCents, href: `/piezas/${p.id}`, energia: energiaPieza(p, cots) })),
-    ...ventas.map((v) => ({ id: `v-${v.id}`, tipo: 'venta' as const, fecha: v.fecha, titulo: v.proyecto, montoCents: v.gananciaRealCents, href: `/piezas/${v.piezaId}` })),
+    ...ventas.map((v) => ({ id: `v-${v.id}`, tipo: 'venta' as const, fecha: v.fecha, titulo: v.proyecto, montoCents: v.gananciaRealCents, href: v.piezaId ? `/piezas/${v.piezaId}` : '/venta' })),
     ...inversiones.filter((i) => i.fecha).map((i) => ({ id: `i-${i.id}`, tipo: 'inversion' as const, fecha: i.fecha, titulo: i.concepto, montoCents: i.montoCents, href: '/inversiones' })),
   ]
 }

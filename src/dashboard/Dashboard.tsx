@@ -294,7 +294,7 @@ function Titulo() {
       </div>
       <div className="flex gap-2">
         <Link to="/calculadora" className="flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm"><Icono nombre="mas" className="size-4" />Cotizar pieza</Link>
-        <Link to="/piezas" className="grid min-h-11 place-items-center rounded-full border border-zinc-300 px-5 text-sm">Registrar venta</Link>
+        <Link to="/venta" className="grid min-h-11 place-items-center rounded-full border border-zinc-300 px-5 text-sm">Registrar venta</Link>
       </div>
     </div>
   )
