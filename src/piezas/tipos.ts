@@ -37,8 +37,22 @@ const limpiar = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '')
 
 export type FiltroPiezas = { texto: string; estado: 'todas' | Pieza['estado'] }
 
-// Busca por proyecto o cliente sin importar mayúsculas ni acentos
-export function filtrarPiezas(lista: Pieza[], { texto, estado }: FiltroPiezas) {
+// Avance de la venta: por lote lo dice el estado; con figuras, las unidades vendidas en el punto de venta (vendidasPorPieza)
+export function avanceVenta(p: Pick<Pieza, 'estado' | 'figuras' | 'cantidad'>, vendidas = 0) {
+  if (p.estado === 'interna') return { enVendidas: false, porVender: false, tono: 'agotada', texto: 'Uso interno' } as const
+  const total = p.figuras?.reduce((s, f) => s + f.cantidad, 0) ?? p.cantidad
+  if (p.estado === 'vendida' || (vendidas > 0 && vendidas >= total)) return { enVendidas: true, porVender: false, tono: 'libre', texto: 'Vendida' } as const
+  return { enVendidas: vendidas > 0, porVender: true, tono: 'apartada', texto: vendidas > 0 ? `${vendidas} de ${total} vendidas` : 'Por vender' } as const
+}
+
+// Busca por proyecto o cliente sin importar mayúsculas ni acentos; una pieza vendida en parte sale en Vendidas y en Por vender
+export function filtrarPiezas(lista: Pieza[], { texto, estado }: FiltroPiezas, vendidas?: Map<string, number>) {
   const q = limpiar(texto.trim())
-  return lista.filter((p) => (estado === 'todas' || p.estado === estado) && (!q || limpiar(`${p.proyecto} ${p.cliente}`).includes(q)))
+  const enEstado = (p: Pieza) => {
+    if (estado === 'todas') return true
+    if (estado === 'interna') return p.estado === 'interna'
+    const a = avanceVenta(p, vendidas?.get(p.id))
+    return estado === 'vendida' ? a.enVendidas : a.porVender
+  }
+  return lista.filter((p) => enEstado(p) && (!q || limpiar(`${p.proyecto} ${p.cliente}`).includes(q)))
 }

@@ -10,6 +10,8 @@ const piezas: Pieza[] = Array.from({ length: 25 }, (_, i) => ({
   gananciaRealCents: 4500, estado: i === 0 ? 'vendida' : 'fabricada', creado: new Date('2026-12-19'),
 }))
 vi.mock('./usePiezas', () => ({ usePiezas: () => piezas }))
+vi.mock('./useVentas', () => ({ useVentas: () => [{ id: 'v1', lineas: [{ figuraId: 'd', nombre: 'D', cantidad: 2, precioUnitCents: 1, costoUnitCents: 1 }] }] }))
+vi.mock('../cotizaciones/useCotizaciones', () => ({ useCotizaciones: () => [] }))
 vi.mock('../figuras/figuras', () => ({ idFigura: (n: string) => n, useFiguras: () => [] }))
 const { default: PiezasPage } = await import('./PiezasPage')
 const ver = () => render(<MemoryRouter><PiezasPage /></MemoryRouter>)
@@ -36,4 +38,15 @@ test('sin coincidencias avisa', async () => {
   ver()
   await userEvent.type(screen.getByLabelText('Buscar por proyecto o cliente'), 'zzz')
   expect(screen.getByText('Ninguna pieza coincide con la búsqueda.')).toBeInTheDocument()
+})
+
+test('una pieza vendida en parte por el punto de venta sale en Vendidas y en Por vender', async () => {
+  piezas.push({ ...piezas[1], id: 'pv', proyecto: 'Nutria', cantidad: 4, figuras: [{ figuraId: 'd', cantidad: 4 }], enExistencias: true })
+  ver()
+  await userEvent.click(screen.getByRole('button', { name: 'Vendidas 2' }))
+  expect(screen.getAllByText('2 de 4 vendidas').length).toBeGreaterThan(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Por vender 25' }))
+  await userEvent.type(screen.getByLabelText('Buscar por proyecto o cliente'), 'nutria')
+  expect(screen.getAllByRole('link')).toHaveLength(1)
+  piezas.pop()
 })
