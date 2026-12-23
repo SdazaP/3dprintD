@@ -13,6 +13,7 @@ import { formatHoras } from '../lib/duracion'
 import { contarPlacas, describirPlacas } from '../calculadora/mayoreo'
 import { formatMXN } from '../lib/money'
 import { useNegocio } from '../negocio/context'
+import DetallesCotizacion from './DetallesCotizacion'
 import { liberarApartadas } from './liberarApartadas'
 import LiberarForm from './LiberarForm'
 import { useCotizaciones } from './useCotizaciones'
@@ -154,6 +155,7 @@ export default function CotizacionPage() {
               <dt className="text-zinc-600">Luz</dt><dd className="text-right font-medium">{formatMXN(e.tarifaKwhCents)}/kWh</dd>
               <dt className="text-zinc-600">Margen</dt><dd className="text-right font-medium">{e.margenPct} %</dd>
             </dl>
+            <DetallesCotizacion e={e} porPieza={c.piezas > 1} />
           </section>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <button type="button" onClick={() => setConfirmando(true)} className="min-h-11 self-start rounded-full px-2 text-sm text-red-700 underline">Archivar cotización</button>
