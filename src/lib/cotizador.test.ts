@@ -48,3 +48,15 @@ test('multicolor suma filamentos y evita dividir entre cero', () => {
 test('el envío es solo referencia', () => {
   expect(cotizar({ ...ejemplo, envioCents: 99999 }).total).toBe(17269)
 })
+
+test('con horas al mes, los gastos fijos se cargan por hora de impresión de la pieza', () => {
+  const porHora = { ...ejemplo, gastosMensualesCents: 50000, horasPorMes: 100 } // $5.00 por hora
+  expect(cotizar({ ...porHora, horasImpresion: 2 }).gastosFijos).toBe(1000)
+  expect(cotizar({ ...porHora, horasImpresion: 0.5 }).gastosFijos).toBe(250)
+  expect(cotizar({ ...porHora, horasImpresion: 8 }).gastosFijos).toBe(4000)
+  // sin horas al mes (o en 0): por pieza, igual que aprende3d
+  expect(cotizar({ ...ejemplo, horasImpresion: 8 }).gastosFijos).toBe(500)
+  expect(cotizar({ ...porHora, horasPorMes: 0, horasImpresion: 8 }).gastosFijos).toBe(500)
+  // y entra al subtotal: 2 h pasa de $5 a $10 de gastos fijos
+  expect(cotizar({ ...porHora, horasImpresion: 2 }).subtotal - cotizar(ejemplo).subtotal).toBe(500)
+})

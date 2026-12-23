@@ -6,7 +6,8 @@ export type ConfigNegocio = {
   impresoraCents: number
   vidaUtilHoras: number
   gastosMensualesCents: number
-  piezasPorMes: number
+  piezasPorMes: number // ya no se captura; respaldo mientras no haya horasPorMes
+  horasPorMes?: number // horas de impresión al mes; sin valor los gastos fijos van por pieza
   empaqueCents: number
   margenPct: number
   ivaPct: number

@@ -68,7 +68,7 @@ export default function CotizacionPage() {
       </EncabezadoDetalle>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
-        <Resultado d={c.desglose} margenPct={e.margenPct} ivaPct={e.ivaPct} piezas={c.piezas} />
+        <Resultado d={c.desglose} e={e} margenPct={e.margenPct} ivaPct={e.ivaPct} piezas={c.piezas} />
         <div className="flex flex-col gap-4 print:hidden">
           {fabricando ? (
             <FabricarForm

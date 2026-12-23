@@ -1,12 +1,14 @@
-import type { Desglose } from '../lib/cotizador'
+import type { Desglose, EntradaCotizacion } from '../lib/cotizador'
+import { formatHoras } from '../lib/duracion'
 import { formatMXN } from '../lib/money'
 
 // Una sola tinta en pasos de opacidad: cada tramo se distingue de su vecino sin salirse de la paleta
 const OPACIDADES = [1, 0.62, 0.85, 0.45, 0.72, 0.35, 0.55, 0.9]
 
 // Desglose de una cotización; lo usan la calculadora (en vivo) y el detalle guardado
-export default function Resultado({ d, margenPct, ivaPct, piezas }: { d: Desglose; margenPct: number; ivaPct: number; piezas: number }) {
+export default function Resultado({ d, e, margenPct, ivaPct, piezas }: { d: Desglose; e?: Pick<EntradaCotizacion, 'horasPorMes' | 'gastosMensualesCents' | 'horasImpresion'>; margenPct: number; ivaPct: number; piezas: number }) {
   const n = Math.max(1, piezas)
+  const fijos = e?.horasPorMes ? `Gastos fijos (${formatHoras(e.horasImpresion)} × ${formatMXN(Math.round(e.gastosMensualesCents / e.horasPorMes))}/h)` : e ? 'Gastos fijos (por pieza)' : 'Gastos fijos'
   const partes = [
     ['Material', d.material], ['Diseño', d.diseno], ['Mano de obra', d.manoDeObra], ['Electricidad', d.electricidad],
     ['Depreciación', d.depreciacion], ['Gastos fijos', d.gastosFijos], ['Empaque', d.empaque], ['Otros', d.otros],
@@ -20,7 +22,7 @@ export default function Resultado({ d, margenPct, ivaPct, piezas }: { d: Desglos
       <p className="mudo text-sm">Paga el cliente · tu ganancia: {formatMXN(d.ganancia * n)}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm tabular-nums [&_dd]:text-right">
         {partes.filter(([nombre, v]) => v > 0 || nombre === 'Material').map(([nombre, v]) => (
-          <div key={nombre} className="contents"><dt>{nombre}</dt><dd>{formatMXN(v)}</dd></div>
+          <div key={nombre} className="contents"><dt>{nombre === 'Gastos fijos' ? fijos : nombre}</dt><dd>{formatMXN(v)}</dd></div>
         ))}
         <dt className="font-medium">Subtotal</dt><dd className="font-medium">{formatMXN(d.subtotal)}</dd>
         <dt>+ Margen ({margenPct}%)</dt><dd>{formatMXN(d.margen)}</dd>

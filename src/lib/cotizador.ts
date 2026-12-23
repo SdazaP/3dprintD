@@ -18,7 +18,8 @@ export type EntradaCotizacion = {
   impresoraCents: number
   vidaUtilHoras: number
   gastosMensualesCents: number
-  piezasPorMes: number
+  piezasPorMes: number // respaldo: gastos fijos por pieza si no hay horasPorMes
+  horasPorMes?: number // horas de impresión al mes: con él, los gastos fijos se cargan por hora de la pieza
   empaqueCents: number
   envioCents: number // solo referencia, no entra al precio
   otrosCents: number
@@ -52,7 +53,9 @@ export function cotizar(e: EntradaCotizacion): Desglose {
     ((minutos.reduce((s, m) => s + m, 0)) / 60) * e.tarifaHoraCents + e.extras.reduce((s, x) => s + (x.minutos / 60) * x.tarifaHoraCents, 0)
   const electricidad = ((e.horasImpresion * e.potenciaW) / 1000) * e.tarifaKwhCents
   const depreciacion = e.vidaUtilHoras > 0 ? (e.impresoraCents / e.vidaUtilHoras) * e.horasImpresion : 0
-  const gastosFijos = e.piezasPorMes > 0 ? e.gastosMensualesCents / e.piezasPorMes : 0
+  const gastosFijos = e.horasPorMes && e.horasPorMes > 0
+    ? (e.gastosMensualesCents / e.horasPorMes) * e.horasImpresion
+    : e.piezasPorMes > 0 ? e.gastosMensualesCents / e.piezasPorMes : 0
 
   const subtotal = material + e.disenoCents + manoDeObra + electricidad + depreciacion + gastosFijos + e.empaqueCents + e.otrosCents
   const base = subtotal * (1 + e.margenPct / 100)

@@ -16,8 +16,9 @@ vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => 'col'), serverTimestamp: vi.fn(() => 'ts'),
   doc: vi.fn((_db: unknown, ...ruta: string[]) => ruta.join('/')), writeBatch: () => lote,
 }))
+const cfg = vi.hoisted(() => ({ config: undefined as unknown }))
 vi.mock('../config/useConfig', () => ({
-  useConfig: () => ({ config: CONFIG_INICIAL, tarifa: { id: 't', kwhCents: 200, cp: '90370', fecha: new Date() } }),
+  useConfig: () => ({ config: cfg.config ?? CONFIG_INICIAL, tarifa: { id: 't', kwhCents: 200, cp: '90370', fecha: new Date() } }),
 }))
 vi.mock('../filamentos/useFilamentos', () => ({ useFilamentos: () => inv.lista }))
 const figs = vi.hoisted(() => ({ lista: [] as unknown[] }))
@@ -215,4 +216,28 @@ test('al editar, el material toma el precio de hoy de su carrete; uno acabado se
   ver({ id: 'c1', proyecto: 'Maceta', cliente: '', entrada, desglose: cotizar(entrada), piezas: 1, estado: 'cotizada', creado: new Date() })
   expect(screen.getAllByLabelText('$ por carrete').map((e) => (e as HTMLInputElement).value)).toEqual(['600.00', '400.00'])
   inv.lista = []
+})
+
+test('con horas al mes en la configuración, los gastos fijos van por hora y el desglose lo dice', async () => {
+  cfg.config = { ...CONFIG_INICIAL, gastosMensualesCents: 50000, horasPorMes: 100 }
+  lote.set.mockClear()
+  ver()
+  await userEvent.clear(screen.getAllByLabelText('Horas')[0])
+  await userEvent.type(screen.getAllByLabelText('Horas')[0], '2')
+  expect(screen.getByText('Gastos fijos (2 h × $5.00/h)')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Dino')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entrada: expect.objectContaining({ horasPorMes: 100 }), desglose: expect.objectContaining({ gastosFijos: 1000 }) }))
+  cfg.config = undefined
+})
+
+test('sin horas al mes, los gastos fijos siguen por pieza y no se guarda horasPorMes', async () => {
+  cfg.config = { ...CONFIG_INICIAL, gastosMensualesCents: 50000 }
+  lote.set.mockClear()
+  ver()
+  expect(screen.getByText('Gastos fijos (por pieza)')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Dino')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(lote.set.mock.calls[0][1].entrada).not.toHaveProperty('horasPorMes')
+  cfg.config = undefined
 })
