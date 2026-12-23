@@ -6,6 +6,7 @@ type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Pro
 
 let waiting: ServiceWorker | null = null
 let installEvent: InstallPromptEvent | null = null
+let recienInstalada = false
 let updating = false
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((l) => l())
@@ -47,16 +48,20 @@ export const useWaitingUpdate = () => useSyncExternalStore(subscribe, () => wait
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault() // se muestra con el botón "Instalar app"
   installEvent = e as InstallPromptEvent
+  recienInstalada = false // Chrome solo lo ofrece si no está instalada
   notify()
 })
 window.addEventListener('appinstalled', () => {
   installEvent = null
+  recienInstalada = true
   notify()
 })
 
 const installed = () => window.matchMedia?.('(display-mode: standalone)').matches ?? false
 
-export const useCanInstall = () => useSyncExternalStore(subscribe, () => installEvent !== null && !installed())
+// 'lista': Chrome abre su ventana al pedirlo. 'pasos': Android sin esa ventana (ya se cerró, u otro navegador). null: instalada, o no es Android
+export const useInstalacion = () =>
+  useSyncExternalStore(subscribe, () => (recienInstalada || installed() ? null : installEvent ? 'lista' : /Android/.test(navigator.userAgent) ? 'pasos' : null))
 
 export async function promptInstall() {
   const event = installEvent

@@ -19,6 +19,7 @@ const trazos = {
   venta: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6M9 16h3',
   figuras: 'M4 20h16M7 20v-3a5 5 0 0 1 10 0v3M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   catalogos: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  descargar: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',
   cerrar: 'M6 6l12 12M18 6 6 18',
   alerta: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
 } as const

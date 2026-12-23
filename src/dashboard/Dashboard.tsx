@@ -13,6 +13,7 @@ import { formatMXN } from '../lib/money'
 import Icono from '../layout/Icono'
 import { useNegocio } from '../negocio/context'
 import { energiaPorMes, formatKwh } from '../piezas/energia'
+import { AvisoInstalar } from '../pwa/InstalarApp'
 import { usePiezas } from '../piezas/usePiezas'
 import { useCotizaciones } from '../cotizaciones/useCotizaciones'
 import { useVentas } from '../piezas/useVentas'
@@ -120,6 +121,7 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
   return (
     <div className="flex flex-col gap-4 pb-10">
       <Titulo />
+      <AvisoInstalar />
 
       <section aria-label="Resumen" className="sin-tarjeta !mb-0 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="tarjeta-oscura flex flex-col gap-3 rounded-2xl p-6">

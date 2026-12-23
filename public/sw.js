@@ -62,7 +62,8 @@ async function networkFirst(request) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE)
-  const cached = await cache.match(request)
+  // ignoreVary: con "Vary: Origin" el archivo guardado al instalar no coincidiría y la app abriría en blanco sin conexión
+  const cached = await cache.match(request, { ignoreVary: true })
   if (cached) return cached
   const response = await fetch(request)
   if (response.ok) cache.put(request, response.clone())

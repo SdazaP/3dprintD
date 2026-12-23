@@ -6,6 +6,7 @@ import AvisoDuplicados from '../duplicados/AvisoDuplicados'
 import { auth } from '../firebase'
 import { setTheme, useTheme, type Theme } from '../lib/theme'
 import { useNegocio } from '../negocio/context'
+import { OpcionInstalar } from '../pwa/InstalarApp'
 import OfflineNotice from '../pwa/OfflineNotice'
 import Icono, { Marca, type NombreIcono } from './Icono'
 
@@ -129,7 +130,7 @@ export default function AppLayout() {
 
       {mas && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/40 lg:hidden" onClick={() => setMas(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Más secciones" onClick={(e) => e.stopPropagation()} className="w-full rounded-t-2xl bg-[var(--frame)] px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.35)]">
+          <div role="dialog" aria-modal="true" aria-label="Más secciones" onClick={(e) => e.stopPropagation()} className="w-full max-h-[92dvh] overflow-y-auto rounded-t-2xl bg-[var(--frame)] px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.35)]">
             <div className="flex items-center justify-between px-3 pb-2">
               <p className="font-semibold">Más</p>
               <button type="button" onClick={() => setMas(false)} aria-label="Cerrar" className="grid size-11 place-items-center rounded-full text-zinc-600" autoFocus><Icono nombre="cerrar" /></button>
@@ -138,6 +139,7 @@ export default function AppLayout() {
               {enMas.map(([to, texto, icono]) => (
                 <NavLink key={to} to={to} onClick={() => setMas(false)} className={itemHoja}><Icono nombre={icono} />{texto}</NavLink>
               ))}
+              <OpcionInstalar className={botonHoja} />
               <button type="button" onClick={() => setTheme(siguiente[tema])} className={botonHoja}><Icono nombre={iconoTema[tema]} />{nombreTema[tema]}</button>
               <button type="button" onClick={() => signOut(auth)} className={botonHoja}><Icono nombre="salir" />Salir</button>
             </nav>
