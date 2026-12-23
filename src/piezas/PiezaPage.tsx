@@ -95,7 +95,7 @@ function Detalle({ pieza, venta, ivaPct }: { pieza: Pieza; venta: Venta | null; 
       {venta && (
         <section aria-label="Ganancia real" className="tarjeta-oscura flex flex-col gap-3 rounded-2xl p-6">
           <p className="text-base font-semibold">Ganancia real</p>
-          <p className={`numeral text-[2.25rem] ${venta.gananciaRealCents < 0 ? 'text-red-700' : ''}`}>{formatMXN(venta.gananciaRealCents)}</p>
+          <p className={`numeral text-[2.75rem] ${venta.gananciaRealCents < 0 ? 'text-red-700' : ''}`}>{formatMXN(venta.gananciaRealCents)}</p>
           {gananciaCot !== undefined && (
             <p className="text-base font-medium">
               {venta.gananciaRealCents === gananciaCot ? 'Igual que lo cotizado' : `${formatMXN(Math.abs(venta.gananciaRealCents - gananciaCot))} ${venta.gananciaRealCents > gananciaCot ? 'más' : 'menos'} que los ${formatMXN(gananciaCot)} cotizados`}

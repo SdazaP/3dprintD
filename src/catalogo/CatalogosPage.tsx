@@ -75,7 +75,12 @@ function Seccion({ col, titulo, singular }: { col: ColeccionCatalogo; titulo: st
 
   return (
     <section aria-labelledby={`cat-${col}`} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-white p-5">
-      <h2 id={`cat-${col}`} className="text-base font-semibold">{titulo} <span className="font-normal text-zinc-600">{cat.activos.length}</span></h2>
+      <h2 id={`cat-${col}`} className="text-base font-semibold">{titulo} <span className="font-medium text-zinc-600">{cat.activos.length}</span></h2>
+      <form onSubmit={agregar} className="flex gap-2">
+        <input aria-label={`Agregar ${singular}`} placeholder={`Agregar ${singular}`} value={nuevo} onChange={(e) => setNuevo(e.target.value)} className={campo} />
+        <button disabled={!nuevo.trim()} className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50">Agregar</button>
+      </form>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {cat.activos.length === 0 && <p className="text-sm text-zinc-600">Aún no hay. Se llena sola al abrir su formulario, o agrega aquí.</p>}
       <ul className="flex flex-col">
         {cat.activos.map((o) => (
@@ -96,11 +101,6 @@ function Seccion({ col, titulo, singular }: { col: ColeccionCatalogo; titulo: st
           </li>
         ))}
       </ul>
-      <form onSubmit={agregar} className="flex gap-2">
-        <input aria-label={`Agregar ${singular}`} placeholder={`Agregar ${singular}`} value={nuevo} onChange={(e) => setNuevo(e.target.value)} className={campo} />
-        <button disabled={!nuevo.trim()} className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50">Agregar</button>
-      </form>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {aArchivar && (
         <ConfirmarArchivado
           titulo={`¿Archivar "${aArchivar.nombre}"?`}

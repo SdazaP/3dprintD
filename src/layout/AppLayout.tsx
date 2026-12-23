@@ -113,7 +113,7 @@ export default function AppLayout() {
       </div>
 
       {/* Celular: barra inferior con las secciones de todos los días */}
-      <nav aria-label="Secciones (móvil)" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 bg-[var(--rail)] pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden">
+      <nav aria-label="Secciones (móvil)" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--line)] bg-[var(--rail)] pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden">
         {barraMovil.map(([to, texto, icono]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${isActive ? 'text-[var(--rail-strong)] [&_svg]:text-[var(--brand)]' : 'text-[var(--rail-ink)]'}`}>
             <Icono nombre={icono} className="size-6" />

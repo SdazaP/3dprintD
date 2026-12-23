@@ -18,14 +18,14 @@ export default function PantallaAcceso({ children }: { children: ReactNode }) {
         <section className="sin-tarjeta flex flex-col gap-8 p-6 sm:p-10">
           <div className="flex items-center gap-2.5">
             <Marca className="size-9" />
-            <span className="font-semibold tracking-tight">Impresión 3D</span>
+            <span className="text-lg font-extrabold tracking-tight">Impresión 3D</span>
           </div>
           <div>
-            <h1 className="max-w-md text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2rem]">Cotiza, fabrica y vende sabiendo cuánto ganas.</h1>
+            <h1 className="max-w-md text-[2rem] font-extrabold leading-[1.1] tracking-tight sm:text-[2.75rem]">Cotiza, fabrica y vende sabiendo cuánto ganas.</h1>
             <ul className="mt-6 hidden flex-col gap-4 sm:flex">
               {puntos.map(([icono, titulo, texto]) => (
                 <li key={titulo} className="flex gap-3">
-                  <Icono nombre={icono} className="mt-0.5 size-5 shrink-0 text-[var(--green)]" />
+                  <Icono nombre={icono} className="mt-0.5 size-5 shrink-0 text-[var(--brand)]" />
                   <span>
                     <span className="block font-semibold">{titulo}</span>
                     <span className="text-sm text-zinc-600">{texto}</span>

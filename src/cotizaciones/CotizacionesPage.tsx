@@ -4,11 +4,11 @@ import { FotoMini } from '../figuras/Ficha'
 import { idFigura, useFiguras } from '../figuras/figuras'
 import { formatMXN } from '../lib/money'
 import Icono from '../layout/Icono'
+import { limpiar } from '../lib/texto'
 import TituloPagina from '../layout/TituloPagina'
 import { useCotizaciones, type Cotizacion } from './useCotizaciones'
 
 type Filtro = 'todas' | 'cotizada' | 'fabricada' | 'interna'
-const limpiar = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 const tipo = (c: Cotizacion): Exclude<Filtro, 'todas'> => (c.usoInterno ? 'interna' : c.estado === 'fabricada' ? 'fabricada' : 'cotizada')
 
 export default function CotizacionesPage() {

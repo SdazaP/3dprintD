@@ -57,12 +57,12 @@ export default function CalendarioPage() {
     <>
       <TituloPagina titulo="Calendario" subtitulo="Qué se cotizó, fabricó, vendió e invirtió cada día." />
       <div className="grid items-start gap-4 pb-10 lg:grid-cols-3">
-        <section aria-label="Calendario" className="rounded-3xl bg-white p-5 lg:col-span-2">
+        <section aria-label="Calendario" className="rounded-3xl bg-white p-4 sm:p-5 lg:col-span-2">
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={() => irA(-1)} aria-label="Mes anterior" className="grid size-11 place-items-center rounded-xl hover:bg-[var(--active)]">
               <Icono nombre="flecha" className="size-5 -rotate-135" />
             </button>
-            <h2 className="text-lg font-semibold">{tituloMes(mes)}</h2>
+            <h2 className="!text-xl !font-extrabold">{tituloMes(mes)}</h2>
             <button type="button" onClick={() => irA(1)} disabled={mes >= mesActual} aria-label="Mes siguiente" className="grid size-11 place-items-center rounded-xl hover:bg-[var(--active)] disabled:opacity-30">
               <Icono nombre="flecha" className="size-5 rotate-45" />
             </button>
@@ -77,7 +77,7 @@ export default function CalendarioPage() {
             </div>
           ) : (
             <>
-              <div role="group" aria-label="Mostrar" className="mt-2 flex flex-wrap justify-center gap-2">
+              <div role="group" aria-label="Mostrar" className="mt-3 flex flex-wrap gap-2">
                 {FILTROS.map((t) => {
                   const on = activos.includes(t)
                   return (
@@ -92,10 +92,10 @@ export default function CalendarioPage() {
                 <p className="py-6 text-center text-zinc-600">Elige al menos un tipo para ver el calendario.</p>
               ) : (
               <>
-              {activos.includes('venta') && <p className="mt-3 text-center text-sm text-zinc-600">
-                {r.ventas === 0 ? `Sin ventas en ${nombreMes(mes)}` : <>{r.ganancia < 0 ? 'Perdiste' : 'Ganaste'} <span className={`text-lg font-semibold tabular-nums ${r.ganancia < 0 ? 'text-red-700' : 'text-[var(--ink)]'}`} data-testid="ganancia-mes">{formatMXN(Math.abs(r.ganancia))}</span> en {nombreMes(mes)}</>}
+              {activos.includes('venta') && <p className="mt-4 text-sm text-zinc-600">
+                {r.ventas === 0 ? `Sin ventas en ${nombreMes(mes)}` : <>{r.ganancia < 0 ? 'Perdiste' : 'Ganaste'} <span className={`mx-1 text-4xl font-extrabold tracking-tight tabular-nums ${r.ganancia < 0 ? 'text-red-700' : 'text-[var(--ink)]'}`} data-testid="ganancia-mes">{formatMXN(Math.abs(r.ganancia))}</span> en {nombreMes(mes)}</>}
               </p>}
-              <p className="mt-1 text-center text-xs text-zinc-600 tabular-nums">
+              <p className="mt-1 text-sm text-zinc-600 tabular-nums">
                 {[
                   activos.includes('venta') && `${r.ventas} venta${r.ventas === 1 ? '' : 's'}`,
                   activos.includes('fabricacion') && `${r.fabricadas} fabricada${r.fabricadas === 1 ? '' : 's'}`,
@@ -109,7 +109,7 @@ export default function CalendarioPage() {
                   {SEMANA.map((d, i) => <span key={i} role="columnheader" className="py-1">{d}</span>)}
                 </div>
                 {monthGrid(mes).map((semana, w) => (
-                  <div key={w} role="row" className="grid grid-cols-7 gap-0.5">
+                  <div key={w} role="row" className="mt-1 grid grid-cols-7 gap-1">
                     {semana.map((dia, i) => {
                       if (!dia) return <span key={`v${i}`} role="gridcell" />
                       const tipos = ORDEN_TIPOS.filter((t) => dias[dia]?.some((e) => e.tipo === t))
@@ -123,10 +123,10 @@ export default function CalendarioPage() {
                           aria-selected={dia === seleccionado}
                           aria-label={`${fechaLarga(dia)}, ${g !== undefined ? `ganancia ${formatMXN(g)}, ` : ''}${tipos.length ? tipos.map((t) => TIPOS[t].plural.toLowerCase()).join(', ') : 'sin registros'}`}
                           style={{ background: fondo(g, max) }}
-                          className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-sm hover:bg-[var(--active)] ${dia === seleccionado ? 'ring-2 ring-[var(--green)]' : ''} ${dia === hoy ? 'font-bold text-[var(--green)]' : ''}`}
+                          className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg bg-[var(--page)] text-sm hover:bg-[var(--active)] lg:min-h-20 lg:text-base ${dia === seleccionado ? 'ring-2 ring-[var(--green)]' : ''} ${dia === hoy ? 'font-bold text-[var(--green)]' : ''}`}
                         >
                           <span>{Number(dia.slice(8))}</span>
-                          {g !== undefined && <span className={`text-[10px] font-medium leading-tight tabular-nums ${g < 0 ? 'text-red-700' : ''}`}>{compactMXN(g)}</span>}
+                          {g !== undefined && <span className={`text-[0.6875rem] font-semibold leading-tight lg:text-xs tabular-nums ${g < 0 ? 'text-red-700' : ''}`}>{compactMXN(g)}</span>}
                           <span className="flex h-1.5 gap-0.5" aria-hidden="true">
                             {tipos.map((t) => <span key={t} className="size-1.5 rounded-full" style={{ background: TIPOS[t].color }} />)}
                           </span>

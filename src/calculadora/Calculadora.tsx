@@ -153,7 +153,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   }
 
   return (
-    <div>
+    <div className="pb-10">
     {cot ? (
       <TituloPagina titulo="Editar cotización" subtitulo={`${cot.proyecto}: se recalcula con tu configuración y tarifa de luz de hoy.`} />
     ) : (
@@ -168,8 +168,10 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
       )}
 
       {figuras.length > 0 && !usoInterno && (
-        <section aria-labelledby="encargo" className="flex flex-col gap-3 rounded-3xl bg-white p-5">
-          <h2 id="encargo" className="text-lg font-semibold">Varias figuras</h2>
+        <section aria-labelledby="encargo" className="rounded-3xl bg-white p-5">
+          <details open={lineas.length > 0 || undefined}>
+          <summary className="cursor-pointer"><h2 id="encargo" className="inline">Varias figuras</h2> <span className="text-sm text-zinc-600">(opcional)</span></summary>
+          <div className="mt-3 flex flex-col gap-3">
           <p className="text-sm text-zinc-600">Para un encargo con figuras del catálogo: con dos o más, el filamento y la impresión se suman solos y se cotiza todo junto.</p>
           {lineas.map((l, i) => (
             <div key={l.figuraId} className="grid grid-cols-[1fr_auto] items-end gap-3">
@@ -199,6 +201,8 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
             </button>
           </div>
           {lineas.length === 1 && <p className="text-sm text-zinc-600">Agrega otra figura para cotizarlas juntas. Para una sola figura basta con escribir su nombre al guardar.</p>}
+          </div>
+          </details>
         </section>
       )}
 
@@ -216,7 +220,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
       <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">Material</h2>
         {materiales.map((m, i) => (
-          <fieldset key={`${i}-${m.filamentoId ?? ""}`} className="grid grid-cols-3 gap-3 rounded-xl border border-zinc-200 p-3">
+          <fieldset key={`${i}-${m.filamentoId ?? ""}`} className="grid grid-cols-3 items-end gap-3 rounded-xl border border-zinc-200 p-3">
             <legend className="px-1 text-sm text-zinc-600">Filamento {i + 1}</legend>
             {filamentos.length > 0 && (
               <label className="col-span-3 flex flex-col gap-1 text-sm">
@@ -257,20 +261,20 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={mayoreo} onChange={(e) => { setMayoreo(e.target.checked); if (e.target.checked) setTotal(piezas) }} /><span>Mayoreo: varias piezas por placa{mayoreo && <span className="block text-zinc-600">Captura gramos, tiempos y minutos de la placa completa, como los da el slicer.</span>}</span></label>
         )}
         {porPlaca > 0 && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 items-end gap-3">
             <CampoNumero etiqueta="Piezas por placa" valor={piezas} onCambio={setPiezas} />
             <CampoNumero etiqueta="Total de piezas" valor={total} onCambio={setTotal} />
             <p role="status" className="col-span-2 text-sm font-medium">{describirPlacas(porPlaca, total)}</p>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           {!encargo && <CampoDuracion etiqueta="Impresión" valor={horas} onCambio={setHoras} />}
           <CampoNumero etiqueta="Post-procesado" unidad="min" valor={post} onCambio={setPost} />
           <CampoNumero etiqueta="Empaque" unidad="min" valor={empaqueMin} onCambio={setEmpaqueMin} />
           <CampoNumero etiqueta="Soporte al cliente" unidad="min" valor={soporte} onCambio={setSoporte} />
         </div>
         {extras.map((x, i) => (
-          <div key={i} className="grid grid-cols-2 gap-3 rounded-xl border border-zinc-200 p-3">
+          <div key={i} className="grid grid-cols-2 items-end gap-3 rounded-xl border border-zinc-200 p-3">
             <CampoNumero etiqueta={`Trabajador extra ${i + 1}: min`} valor={x.minutos} onCambio={(v) => setExtra(i, { minutos: v })} />
             <CampoNumero etiqueta="$/hr" dinero valor={x.tarifaHoraCents} onCambio={(v) => setExtra(i, { tarifaHoraCents: v })} />
           </div>
@@ -280,7 +284,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
 
       <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">Otros costos y margen</h2>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           <CampoNumero etiqueta="Caja / empaque" unidad="$" dinero valor={empaqueCents} onCambio={setEmpaqueCents} />
           <CampoNumero etiqueta="Otros (tornillos, extras)" unidad="$" dinero valor={otrosCents} onCambio={setOtros} />
           <CampoNumero etiqueta="Envío (solo referencia)" unidad="$" dinero valor={envioCents} onCambio={setEnvio} />
@@ -289,8 +293,10 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
         </div>
       </section>
 
+      {/* Celular: el precio siempre a la vista mientras se capturan los datos */}
+      <a href="#resultado" className="barra-celular"><span className="text-sm">Precio final</span><span className="flex items-center gap-3"><strong className="text-lg tabular-nums">{formatMXN(d.total * piezasCot)}</strong><span className="rounded-full bg-[var(--brand)] px-3 py-1 text-sm font-bold text-[var(--on-brand)]">Ver y guardar</span></span></a>
     </div>
-    <div className="flex flex-col gap-4 lg:sticky lg:top-4">
+    <div id="resultado" className="flex scroll-mt-3 flex-col gap-4 lg:sticky lg:top-4">
       <Resultado d={d} e={entrada} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezasCot} porPlaca={porPlaca} />
       {cot && cot.desglose.total !== d.total && (
         <p role="status" className="rounded-2xl bg-white px-5 py-3 text-sm">Antes: <span className="tabular-nums">{formatMXN(cot.desglose.total)}</span> por pieza; con los parámetros de hoy: <strong className="tabular-nums">{formatMXN(d.total)}</strong>.</p>

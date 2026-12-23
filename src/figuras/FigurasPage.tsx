@@ -7,6 +7,7 @@ import { usePiezas } from '../piezas/usePiezas'
 import { armarConversion, convertir } from './convertir'
 import { formatHoras } from '../lib/duracion'
 import Icono from '../layout/Icono'
+import { limpiar } from '../lib/texto'
 import TituloPagina from '../layout/TituloPagina'
 import Ficha from './Ficha'
 import { useFiguras, type Figura } from './figuras'
@@ -14,7 +15,6 @@ import { useFiguras, type Figura } from './figuras'
 const gramos = (f: Figura) => f.materiales.reduce((s, m) => s + m.gramos, 0)
 
 type Filtro = 'todas' | 'libre' | 'apartada' | 'agotada'
-const limpiar = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 // Catálogo de lo que se sabe fabricar: foto y etiqueta. Con existencias o apartadas abre su detalle; sin nada, se cotiza de nuevo.
 export default function FigurasPage() {

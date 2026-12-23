@@ -19,7 +19,7 @@ export default function Resultado({ d, e, margenPct, ivaPct, piezas, porPlaca = 
   return (
     <section aria-label="Resultado" className="tarjeta-oscura flex flex-col gap-3 rounded-2xl p-6">
       <h2 className="text-base font-semibold">Precio final</h2>
-      <p className="numeral text-[2.25rem]">
+      <p className="numeral text-[2.75rem]">
         <span className="sr-only">Paga el cliente: </span><span data-testid="total">{formatMXN(d.total * n)}</span>
       </p>
       {n > 1 && <p className="text-sm tabular-nums">{formatMXN(d.total)} × {nPiezas}{placas ? ` en ${placas} placa${placas === 1 ? '' : 's'}` : ''}</p>}

@@ -76,8 +76,9 @@ export default function CotizacionPage() {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
         <Resultado d={c.desglose} e={e} margenPct={e.margenPct} ivaPct={e.ivaPct} piezas={c.piezas} porPlaca={c.mayoreo?.porPlaca} />
-        <div className="flex flex-col gap-4 print:hidden">
+        <div className="flex-col gap-4 max-lg:contents lg:flex print:hidden">
           {base && <p className="rounded-3xl bg-white p-5 text-sm">Cotización base de la figura <Link to={`/figuras/${base.id}`} className="font-medium underline">{base.nombre}</Link>: su costo y precio por unidad se usan en existencias y en el punto de venta.</p>}
+          <div className="max-lg:-order-1">
           {fabricando ? (
             <FabricarForm
               cot={c}
@@ -106,8 +107,9 @@ export default function CotizacionPage() {
               )}
             </section>
           )}
+          </div>
           {apartadas.length > 0 && (
-            <section aria-labelledby="apartadas" className="flex flex-col gap-2 rounded-3xl bg-white p-5">
+            <section aria-labelledby="apartadas" className="max-lg:-order-1 flex flex-col gap-2 rounded-3xl bg-white p-5">
               <h3 id="apartadas" className="text-lg font-semibold">Apartadas para {c.cliente}</h3>
               {liberando ? (
                 <LiberarForm

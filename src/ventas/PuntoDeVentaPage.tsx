@@ -9,13 +9,13 @@ import { useCotizaciones, type Cotizacion } from '../cotizaciones/useCotizacione
 import Ficha from '../figuras/Ficha'
 import { useFiguras, type Figura } from '../figuras/figuras'
 import { formatHoras } from '../lib/duracion'
+import { limpiar } from '../lib/texto'
 import TituloPagina from '../layout/TituloPagina'
 import { formatMXN, toCents } from '../lib/money'
 import { useNegocio } from '../negocio/context'
 import { calcularVenta } from '../piezas/tipos'
 import { armarVenta, lineaDeExistencias, lineasApartadas, registrarVenta, sumaTicket, type LineaTicket } from './armarVenta'
 
-const limpiar = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 export default function PuntoDeVentaPage() {
   const figuras = useFiguras()
@@ -143,9 +143,16 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
               ))}
             </section>
           )}
+          {/* Celular: el ticket siempre a la vista mientras se eligen figuras */}
+          {lineas.length > 0 && (
+            <a href="#ticket" className="barra-celular">
+              <span className="text-sm">Ticket · {unidades} figura{unidades === 1 ? '' : 's'}</span>
+              <span className="flex items-center gap-3"><strong className="text-lg tabular-nums">{formatMXN(cobrado)}</strong><span className="rounded-full bg-[var(--brand)] px-3 py-1 text-sm font-bold text-[var(--on-brand)]">Cobrar</span></span>
+            </a>
+          )}
         </div>
 
-        <form id="ticket" onSubmit={enviar} aria-labelledby="titulo-ticket" className="flex scroll-mt-20 flex-col gap-4 rounded-3xl bg-white p-5 lg:sticky lg:top-4">
+        <form id="ticket" onSubmit={enviar} aria-labelledby="titulo-ticket" className="flex scroll-mt-3 flex-col gap-4 rounded-3xl bg-white p-5 lg:sticky lg:top-4">
           <div className="flex items-baseline justify-between">
             <h2 id="titulo-ticket" className="text-xl font-extrabold">Ticket</h2>
             {lineas.length > 0 && <button type="button" onClick={() => setLineas([])} className="text-sm text-zinc-600 underline">Vaciar</button>}
@@ -191,14 +198,6 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
           <button disabled={estado === 'guardando' || lineas.length === 0} className="min-h-14 rounded-xl bg-primary px-4 text-lg disabled:opacity-50">Registrar venta</button>
         </form>
       </div>
-
-      {/* Celular: el ticket siempre a la vista mientras se eligen figuras */}
-      {lineas.length > 0 && (
-        <a href="#ticket" className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex min-h-14 items-center justify-between rounded-2xl bg-[var(--green-deep)] px-5 text-white shadow-[0_12px_32px_-12px_rgba(0,0,0,0.5)] lg:hidden">
-          <span className="text-sm">Ticket · {unidades} figura{unidades === 1 ? '' : 's'}</span>
-          <span className="flex items-center gap-3"><strong className="text-lg tabular-nums">{formatMXN(cobrado)}</strong><span className="rounded-full bg-[var(--brand)] px-3 py-1 text-sm font-bold text-[var(--on-brand)]">Cobrar</span></span>
-        </a>
-      )}
     </div>
   )
 }

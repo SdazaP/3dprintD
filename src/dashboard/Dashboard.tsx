@@ -118,19 +118,25 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
   const sinDatos = energia.reduce((t, m) => t + m.sinDatos, 0)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-10">
       <Titulo />
 
-      <section aria-label="Resumen" className="sin-tarjeta grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]">
-        <div className="tarjeta-oscura flex flex-col justify-between gap-3 rounded-2xl p-5">
+      <section aria-label="Resumen" className="sin-tarjeta !mb-0 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="tarjeta-oscura flex flex-col gap-3 rounded-2xl p-6">
           <div className="flex items-center justify-between gap-3">
             <p className="font-semibold">Balance de caja</p>
-            {r.enRojo ? <span className="pill bg-[#fff] text-[#831c1e]">En rojo</span> : <span className="pill bg-[#fff] text-[#13502f]">En verde</span>}
+            {r.enRojo ? <span className="pill !bg-[#fff] !text-[#831c1e]">En rojo</span> : <span className="pill !bg-[#fff] !text-[#13502f]">En verde</span>}
           </div>
-          <p className={`numeral text-[2.25rem] ${color(r.balance)}`} data-testid="balance">{formatMXN(r.balance)}</p>
+          <p className={`numeral text-[2.75rem] sm:text-[3.5rem] ${color(r.balance)}`} data-testid="balance">{formatMXN(r.balance)}</p>
+          {r.invertido > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="barra h-3 overflow-hidden rounded-full" role="img" aria-label={`${Math.round(recuperado * 100)} % de lo invertido recuperado`}><span className="block h-full rounded-full bg-[var(--brand)]" style={{ width: `${recuperado * 100}%` }} /></div>
+              <p className="flex flex-wrap justify-between gap-x-4 text-sm tabular-nums"><span><strong>{Math.round(recuperado * 100)} %</strong> recuperado</span><span className="mudo">Faltan {formatMXN(Math.max(0, r.invertido - r.ventasNetas))}</span></p>
+            </div>
+          )}
           <p className="mudo text-sm">{r.roi === null ? 'Sin inversión registrada' : `ROI ${(r.roi * 100).toFixed(1)} % · ventas netas menos lo invertido`}</p>
         </div>
-        <div className="grid grid-cols-1 rounded-2xl bg-white sm:grid-cols-3">
+        <div className="grid grid-cols-1 rounded-2xl bg-white sm:grid-cols-3 xl:grid-cols-1">
           <Kpi titulo="Invertido" valor={formatMXN(r.invertido)} nota={`${inversiones.length} ${inversiones.length === 1 ? 'inversión' : 'inversiones'}`} to="/inversiones" />
           <Kpi titulo="Ventas netas" valor={formatMXN(r.ventasNetas)} nota={`${ventas.length} ${ventas.length === 1 ? 'venta' : 'ventas'}, sin IVA`} to="/piezas" />
           <Kpi titulo="Ganancia real" valor={formatMXN(r.ganancia)} nota={ventas.length ? `${formatMXN(Math.round(r.ganancia / ventas.length))} por venta en promedio` : 'Aún sin ventas'} to="/piezas" />
@@ -150,7 +156,7 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
           <Barras barras={barras} />
         </section>
 
-        <section aria-label="Por atender" className="flex flex-col gap-3 rounded-2xl bg-white p-5">
+        <section aria-label="Por atender" className="max-lg:order-first flex flex-col gap-3 rounded-2xl bg-white p-5">
           <h2 className="text-base font-semibold">Por atender</h2>
           {primero ? (
             <>
@@ -196,8 +202,8 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr] xl:grid-cols-[1.25fr_1fr_1fr]">
-        <section className="flex flex-col gap-3 rounded-2xl bg-white p-5 xl:order-1">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <section className="flex flex-col gap-3 rounded-2xl bg-white p-5">
           <h2 className="text-base font-semibold">Por mes</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm tabular-nums">
@@ -218,16 +224,7 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
           <p className="text-xs text-zinc-500">Balance de caja: ventas netas menos todo lo invertido. No resta luz, empaque ni gastos fijos, porque no se registran como gasto.</p>
         </section>
 
-        <section className="flex flex-col items-center gap-2 rounded-2xl bg-white p-5 xl:order-2">
-          <h2 className="self-start text-base font-semibold">Recuperación de lo invertido</h2>
-          <Medidor valor={recuperado} />
-          <p className="flex flex-wrap justify-center gap-4 text-xs text-zinc-600">
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--green)]" />Recuperado {formatMXN(Math.min(r.ventasNetas, r.invertido))}</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--track)]" />Falta {formatMXN(Math.max(0, r.invertido - r.ventasNetas))}</span>
-          </p>
-        </section>
-
-        <section aria-label="Proyección" className="flex flex-col gap-3 rounded-2xl bg-white p-5 lg:col-span-2 xl:order-3 xl:col-span-1">
+        <section aria-label="Proyección" className="flex flex-col gap-3 rounded-2xl bg-white p-5">
           <h2 className="text-base font-semibold">Proyección</h2>
           <p className="numeral text-[1.75rem]">{faltan === null || r.invertido === 0 ? '—' : faltan === 0 ? 'Listo' : `${faltan} ${faltan === 1 ? 'mes' : 'meses'}`}</p>
           <p data-testid="mensaje" className="text-sm text-zinc-600">{mensaje}</p>
@@ -252,7 +249,7 @@ function Contenido({ ventas, inversiones, guardado, piezas, filamentos, tarifaFe
         </section>
 
         {energia.length > 0 && (
-          <section aria-labelledby="energia" className="flex flex-col gap-4 rounded-2xl bg-white p-5 lg:col-span-2 xl:order-4 xl:col-span-3 md:flex-row md:items-start md:gap-8">
+          <section aria-labelledby="energia" className="flex flex-col gap-4 rounded-2xl bg-white p-5 lg:col-span-2 md:flex-row md:items-start md:gap-8">
             <div className="flex shrink-0 flex-col gap-1">
               <h2 id="energia" className="text-base font-semibold">Energía</h2>
               <p className="text-sm text-zinc-600 first-letter:uppercase">{nombreMes(hoy)}</p>
@@ -303,9 +300,9 @@ function Titulo() {
 // Una celda del contenedor dividido: etiqueta (enlace a su pantalla), cifra y lo que la explica
 function Kpi({ titulo, valor, nota, to }: { titulo: string; valor: string; nota: string; to: string }) {
   return (
-    <Link to={to} className="group flex items-center justify-between gap-3 border-[var(--line)] p-5 not-first:border-t hover:bg-[var(--raised)] sm:flex-col sm:items-start sm:justify-start sm:not-first:border-t-0 sm:not-first:border-l">
+    <Link to={to} className="group flex items-center justify-between gap-3 border-[var(--line)] p-5 not-first:border-t hover:bg-[var(--raised)] max-xl:sm:flex-col max-xl:sm:items-start max-xl:sm:justify-start max-xl:sm:not-first:border-t-0 max-xl:sm:not-first:border-l">
       <span className="text-sm text-zinc-600 group-hover:text-[var(--ink)]">{titulo}<span aria-hidden="true"> ›</span></span>
-      <span className="text-right sm:text-left">
+      <span className="text-right max-xl:sm:text-left">
         <span className="numeral block text-[1.375rem] sm:text-[1.625rem]">{valor}</span>
         <span className="block text-xs text-zinc-600">{nota}</span>
       </span>
@@ -329,23 +326,6 @@ function Barras({ barras }: { barras: { mes: string; cents: number; tipo: 'actua
           </div>
         )
       })}
-    </div>
-  )
-}
-
-// Medio anillo delgado: lo recuperado en verde sobre la pista
-function Medidor({ valor }: { valor: number }) {
-  const r = 80, c = Math.PI * r
-  return (
-    <div className="relative w-full max-w-60">
-      <svg viewBox="0 0 200 110" className="w-full" aria-hidden="true">
-        <path d="M20 100a80 80 0 0 1 160 0" fill="none" stroke="var(--track)" strokeWidth="14" />
-        <path d="M20 100a80 80 0 0 1 160 0" fill="none" stroke="var(--green)" strokeWidth="14" strokeDasharray={`${valor * c} ${c}`} style={{ opacity: valor > 0 ? 1 : 0 }} />
-      </svg>
-      <div className="absolute inset-x-0 bottom-0 text-center">
-        <p className="numeral text-[1.75rem]">{Math.round(valor * 100)} %</p>
-        <p className="text-xs text-zinc-600">recuperado</p>
-      </div>
     </div>
   )
 }

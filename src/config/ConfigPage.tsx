@@ -23,14 +23,18 @@ export default function ConfigPage() {
   if (config === undefined || tarifa === undefined) return null
   const sugerencia = piezas && cotizaciones ? horasSugeridas(energiaPorMes(piezas, new Map(cotizaciones.map((c) => [c.id, c]))), config.potenciaW, hoy) : null
   return (
-    <div className="flex flex-col gap-4 pb-10">
+    <div className="pb-10">
       <TituloPagina titulo="Configuración" subtitulo="La tarifa de luz y los parámetros con los que cotizas." />
+      <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="flex flex-col gap-4">
       <TarifaLuz cp={config.cp} tarifa={tarifa} />
-      <Parametros inicial={config} sugerencia={sugerencia} />
       <Link to="/catalogos" className="fila flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-white px-5 py-4">
         <span><span className="block font-semibold">Catálogos</span><span className="text-sm text-zinc-600">Marcas, materiales y clientes de las listas</span></span>
         <span aria-hidden="true" className="text-zinc-600">›</span>
       </Link>
+      </div>
+      <Parametros inicial={config} sugerencia={sugerencia} />
+      </div>
     </div>
   )
 }
@@ -54,7 +58,7 @@ function TarifaLuz({ cp, tarifa }: { cp: string; tarifa: ReturnType<typeof useCo
   }
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
       <h2 className="text-lg font-semibold">Tarifa de luz</h2>
       {!tarifa && <p className="text-sm text-zinc-600">Aún no hay tarifa guardada. Revisa tu recibo de CFE y confírmala.</p>}
       {tarifa && (
@@ -109,19 +113,32 @@ function Parametros({ inicial, sugerencia }: { inicial: ConfigNegocio; sugerenci
   }
 
   return (
-    <form onSubmit={guardar} className="flex flex-col gap-3">
+    <form onSubmit={guardar} className="flex flex-col gap-5 rounded-3xl bg-white p-5">
       <h2 className="text-lg font-semibold">Parámetros de la calculadora</h2>
-      <div className="grid grid-cols-2 gap-3">
-        <CampoNumero etiqueta="Tu tarifa por hora" unidad="$/hr" dinero valor={c.tarifaHoraCents} onCambio={set('tarifaHoraCents')} />
-        <CampoNumero etiqueta="Potencia impresora" unidad="W" valor={c.potenciaW} onCambio={set('potenciaW')} />
-        <CampoNumero etiqueta="Costo impresora" unidad="$" dinero valor={c.impresoraCents} onCambio={set('impresoraCents')} />
-        <CampoNumero etiqueta="Vida útil" unidad="hrs" valor={c.vidaUtilHoras} onCambio={set('vidaUtilHoras')} />
-        <CampoNumero etiqueta="Gastos fijos al mes" unidad="$" dinero valor={c.gastosMensualesCents} onCambio={set('gastosMensualesCents')} />
-        <CampoNumero key={clave} etiqueta="Horas de impresión al mes" unidad="h" valor={c.horasPorMes ?? 0} onCambio={set('horasPorMes')} />
-        <CampoNumero etiqueta="Caja / empaque" unidad="$" dinero valor={c.empaqueCents} onCambio={set('empaqueCents')} />
-        <CampoNumero etiqueta="Margen de ganancia" unidad="%" valor={c.margenPct} onCambio={set('margenPct')} />
-        <CampoNumero etiqueta="IVA" unidad="%" valor={c.ivaPct} onCambio={set('ivaPct')} />
-      </div>
+      <fieldset className="border-t border-[var(--line)] pt-4">
+        <legend className="float-left mb-3 w-full text-sm font-bold">Impresora</legend>
+        <div className="clear-both grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+          <CampoNumero etiqueta="Potencia impresora" unidad="W" valor={c.potenciaW} onCambio={set('potenciaW')} />
+          <CampoNumero etiqueta="Costo impresora" unidad="$" dinero valor={c.impresoraCents} onCambio={set('impresoraCents')} />
+          <CampoNumero etiqueta="Vida útil" unidad="hrs" valor={c.vidaUtilHoras} onCambio={set('vidaUtilHoras')} />
+        </div>
+      </fieldset>
+      <fieldset className="border-t border-[var(--line)] pt-4">
+        <legend className="float-left mb-3 w-full text-sm font-bold">Gastos fijos</legend>
+        <div className="clear-both grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+          <CampoNumero etiqueta="Gastos fijos al mes" unidad="$" dinero valor={c.gastosMensualesCents} onCambio={set('gastosMensualesCents')} />
+          <CampoNumero key={clave} etiqueta="Horas de impresión al mes" unidad="h" valor={c.horasPorMes ?? 0} onCambio={set('horasPorMes')} />
+        </div>
+      </fieldset>
+      <fieldset className="border-t border-[var(--line)] pt-4">
+        <legend className="float-left mb-3 w-full text-sm font-bold">Tu trabajo y tu precio</legend>
+        <div className="clear-both grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+          <CampoNumero etiqueta="Tu tarifa por hora" unidad="$/hr" dinero valor={c.tarifaHoraCents} onCambio={set('tarifaHoraCents')} />
+          <CampoNumero etiqueta="Caja / empaque" unidad="$" dinero valor={c.empaqueCents} onCambio={set('empaqueCents')} />
+          <CampoNumero etiqueta="Margen de ganancia" unidad="%" valor={c.margenPct} onCambio={set('margenPct')} />
+          <CampoNumero etiqueta="IVA" unidad="%" valor={c.ivaPct} onCambio={set('ivaPct')} />
+        </div>
+      </fieldset>
       {!inicial.horasPorMes && (
         <div role="status" className="flex flex-col gap-2 rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
           <p>Los gastos fijos se cobran por pieza hasta que guardes tus horas de impresión al mes. Con ellas se reparten según lo que tarda cada pieza.</p>

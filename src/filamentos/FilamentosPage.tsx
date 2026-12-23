@@ -12,6 +12,8 @@ import { useNegocio } from '../negocio/context'
 import SelectCatalogo from '../catalogo/SelectCatalogo'
 import { MATERIALES_INICIALES, useCatalogo, useLlenarCatalogo } from '../catalogo/useCatalogo'
 import { nombreFilamento, pocoFilamento, type Filamento } from './tipos'
+import Icono from '../layout/Icono'
+import { limpiar } from '../lib/texto'
 import TituloPagina from '../layout/TituloPagina'
 import { useFilamentos } from './useFilamentos'
 
@@ -25,6 +27,8 @@ export default function FilamentosPage() {
   const [formKey, setFormKey] = useState(0)
   const [aArchivar, setAArchivar] = useState<Filamento | null>(null)
   const [error, setError] = useState('')
+  const [filtro, setFiltro] = useState<'todos' | 'pocos'>('todos')
+  const [buscar, setBuscar] = useState('')
 
   if (!lista) return null
 
@@ -40,51 +44,75 @@ export default function FilamentosPage() {
     }
   }
 
+  const pocos = lista.filter(pocoFilamento)
+  const q = limpiar(buscar)
+  const vistas = (filtro === 'pocos' ? pocos : lista).filter((f) => !q || limpiar(nombreFilamento(f)).includes(q))
+  const irAlFormulario = () => document.getElementById('carrete')?.scrollIntoView?.({ block: 'start' })
+
   return (
-    <div className="flex flex-col gap-4 pb-10">
-      <TituloPagina titulo="Filamentos" subtitulo="Tus carretes y cuánto queda de cada uno." />
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">Inventario ({lista.length})</h2>
-        {lista.length === 0 && <p className="text-sm text-zinc-600">Aún no hay carretes. Agrega el primero abajo; cada carrete también se registra como inversión.</p>}
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <ul className="flex flex-col">
-          {lista.map((f) => (
-            <li key={f.id} className="flex flex-col gap-2 border-t border-zinc-200 py-3 first:border-t-0">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="font-medium">{nombreFilamento(f)}</p>
-                <p className="text-sm tabular-nums text-zinc-600">
-                  <strong className={`text-base font-semibold text-[var(--ink)]`}>{f.restanteGramos} g</strong> de {f.carreteGramos} g
-                </p>
-              </div>
-              <div role="img" aria-label={`Quedan ${f.restanteGramos} de ${f.carreteGramos} gramos`} className="h-2 overflow-hidden rounded-full bg-zinc-200">
-                <div className="h-full rounded-full" style={{ width: `${f.carreteGramos > 0 ? Math.min(100, (f.restanteGramos / f.carreteGramos) * 100) : 0}%`, background: pocoFilamento(f) ? 'var(--neg)' : 'var(--green)' }} />
-              </div>
-              <div className="flex items-center justify-between gap-3 text-sm text-zinc-600">
-                <span>
-                  {formatMXN(f.costoCents)}
-                  {pocoFilamento(f) && <span className="pill ml-2 bg-amber-100 !text-xs text-amber-900">Poco filamento</span>}
-                </span>
-                <span className="flex gap-1">
-                  <button type="button" onClick={() => setEditando(f)} className="min-h-11 rounded-full px-3 underline" aria-label={`Editar ${nombreFilamento(f)}`}>Editar</button>
-                  <button type="button" onClick={() => setAArchivar(f)} className="min-h-11 rounded-full px-3 text-zinc-600 underline hover:text-red-700" aria-label={`Archivar ${nombreFilamento(f)}`}>Archivar</button>
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <FormularioFilamento
-        key={formKey + (editando?.id ?? '')}
-        inicial={editando ?? { id: '', ...VACIO }}
-        onListo={() => {
-          setEditando(null)
-          setFormKey((k) => k + 1)
-        }}
-      />
+    <div className="pb-10">
+      <TituloPagina titulo="Filamentos" subtitulo="Tus carretes y cuánto queda de cada uno.">
+        <button type="button" onClick={() => { setEditando(null); irAlFormulario() }} className="flex min-h-12 items-center gap-2 rounded-full bg-primary px-5 text-sm lg:hidden"><Icono nombre="mas" className="size-4" />Nuevo carrete</button>
+      </TituloPagina>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <section aria-labelledby="inventario" className="sin-tarjeta flex min-w-0 flex-col gap-4">
+          <h2 id="inventario" className="sr-only">Inventario ({lista.length})</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="chip" aria-pressed={filtro === 'todos'} onClick={() => setFiltro('todos')}>Todos <span className="cuenta">{lista.length}</span></button>
+            <button type="button" className="chip" aria-pressed={filtro === 'pocos'} onClick={() => setFiltro('pocos')}>Por acabarse <span className="cuenta">{pocos.length}</span></button>
+            <input type="search" aria-label="Buscar carrete" placeholder="Buscar marca, material o color…" value={buscar} onChange={(e) => setBuscar(e.target.value)} className="min-h-11 min-w-[12rem] flex-1 rounded-full border border-zinc-300 px-4 text-base sm:ml-auto sm:max-w-72" />
+          </div>
+          {lista.length === 0 && <p className="rounded-2xl bg-white p-5 text-sm text-zinc-600">Aún no hay carretes. Agrega el primero en el formulario; cada carrete también se registra como inversión.</p>}
+          {lista.length > 0 && vistas.length === 0 && <p className="rounded-2xl bg-white p-5 text-sm text-zinc-600">Ningún carrete coincide.</p>}
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+            {vistas.map((f) => (
+              <li key={f.id} className="flex flex-col gap-3 rounded-2xl bg-white p-4 pb-2">
+                <div className="flex items-center gap-4">
+                  <Carrete f={f} />
+                  <div className="min-w-0">
+                    <p className="font-bold leading-snug">{nombreFilamento(f)}</p>
+                    <p className="mt-1 text-sm tabular-nums text-zinc-600"><strong className="text-2xl font-extrabold tracking-tight text-[var(--ink)]">{f.restanteGramos} g</strong> de {f.carreteGramos} g</p>
+                    {pocoFilamento(f) && <span className="punto apartada mt-1">Poco filamento</span>}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-[var(--line)] pt-2 text-sm text-zinc-600">
+                  <span className="tabular-nums">{formatMXN(f.costoCents)}</span>
+                  <span className="flex gap-1">
+                    <button type="button" onClick={() => { setEditando(f); irAlFormulario() }} className="min-h-11 rounded-full px-3 underline" aria-label={`Editar ${nombreFilamento(f)}`}>Editar</button>
+                    <button type="button" onClick={() => setAArchivar(f)} className="min-h-11 rounded-full px-3 text-zinc-600 underline hover:text-red-700" aria-label={`Archivar ${nombreFilamento(f)}`}>Archivar</button>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <FormularioFilamento
+          key={formKey + (editando?.id ?? '')}
+          inicial={editando ?? { id: '', ...VACIO }}
+          onListo={() => {
+            setEditando(null)
+            setFormKey((k) => k + 1)
+          }}
+        />
+      </div>
       {aArchivar && (
         <ConfirmarArchivado titulo={`¿Archivar ${nombreFilamento(aArchivar)}?`} onConfirmar={confirmar} onCancelar={() => setAArchivar(null)} />
       )}
     </div>
+  )
+}
+
+// El carrete visto de frente: el anillo es lo que queda
+function Carrete({ f }: { f: Filamento }) {
+  const c = 2 * Math.PI * 30
+  const queda = f.carreteGramos > 0 ? Math.max(0, Math.min(1, f.restanteGramos / f.carreteGramos)) : 0
+  return (
+    <svg viewBox="0 0 80 80" role="img" aria-label={`Quedan ${f.restanteGramos} de ${f.carreteGramos} gramos`} className="size-20 shrink-0">
+      <circle cx="40" cy="40" r="30" fill="none" stroke="var(--track)" strokeWidth="14" />
+      {queda > 0 && <circle cx="40" cy="40" r="30" fill="none" stroke={pocoFilamento(f) ? '#d99a00' : 'var(--brand)'} strokeWidth="14" strokeDasharray={`${queda * c} ${c}`} transform="rotate(-90 40 40)" />}
+      <text x="40" y="44.5" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--ink)">{Math.round(queda * 100)}%</text>
+    </svg>
   )
 }
 
@@ -132,9 +160,9 @@ function FormularioFilamento({ inicial, onListo }: { inicial: Filamento; onListo
 
   const campo = 'min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base'
   return (
-    <form onSubmit={guardar} className="flex flex-col gap-3">
+    <form id="carrete" onSubmit={guardar} className="flex scroll-mt-3 flex-col gap-3 rounded-3xl bg-white p-5 lg:sticky lg:top-4">
       <h2 className="text-lg font-semibold">{nuevo ? 'Agregar carrete' : 'Editar carrete'}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <SelectCatalogo etiqueta="Marca" col="marcas" opciones={marcas?.activos ?? []} valor={f.marca} onCambio={(marca) => setF((p) => ({ ...p, marca }))} textoNuevo="+ Nueva marca…" />
         <SelectCatalogo etiqueta="Material" col="materiales" opciones={materiales?.activos ?? []} valor={f.material} onCambio={(material) => setF((p) => ({ ...p, material }))} textoNuevo="+ Nuevo material…" />
         <label className="flex flex-col gap-1 text-sm">Color<input value={f.color} onChange={texto('color')} className={campo} /></label>
