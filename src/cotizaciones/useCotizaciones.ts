@@ -13,6 +13,7 @@ export type Cotizacion = {
   piezas: number
   estado: string
   figuras?: { figuraId: string; nombre: string; cantidad: number }[] // desde T29; las de uso interno no llevan
+  mayoreo?: { porPlaca: number } | null // varias piezas por placa; entrada se guarda por pieza (null al quitarlo)
   usoInterno?: boolean // herramienta para el taller: se fabrica pero no se vende
   piezaId?: string // la última pieza fabricada a partir de esta cotización (desde T31 puede haber varias)
   apartadas?: Record<string, number> // unidades fabricadas para el cliente, por figuraId, aún sin vender

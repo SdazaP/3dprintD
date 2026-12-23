@@ -24,6 +24,7 @@ import { guardarFiguraBase, idFigura, useFiguras, type Figura } from '../figuras
 import { sumarFiguras, type LineaEncargo } from '../figuras/sumarFiguras'
 import { formatHoras } from '../lib/duracion'
 import Resultado from './Resultado'
+import { aPieza, aPlaca, describirPlacas } from './mayoreo'
 
 // Con `cot` edita esa cotización: se precarga lo capturado y se recalcula con la configuración y tarifa de luz de hoy
 export default function Calculadora({ cot }: { cot?: Cotizacion }) {
@@ -45,7 +46,10 @@ const MATERIAL_NUEVO: Material = { gramos: 0, carreteCents: 0, carreteGramos: 10
 function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, plantilla, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[]; figura?: Figura; plantilla?: Cotizacion; cot?: Cotizacion }) {
   const e0 = cot?.entrada
   const f = useMemo(() => ({ ...config, tarifaKwhCents: kwhCents }), [config, kwhCents]) // parámetros del negocio: siempre los de hoy, también al editar
-  const p0 = e0 ?? plantilla?.entrada // valores de captura; los parámetros del negocio (f) no se copian de la plantilla
+  const origen = cot ?? plantilla
+  const m0 = origen?.mayoreo
+  const pg = e0 ?? plantilla?.entrada // valores de captura; los parámetros del negocio (f) no se copian de la plantilla
+  const p0 = pg && m0 && origen ? aPlaca(pg, m0.porPlaca, origen.piezas) : pg // mayoreo: se captura la placa completa
   // Cada material elegido del inventario toma el precio y peso de hoy de ese carrete; si se acabó o se archivó, se queda como se cotizó
   const [materiales, setMateriales] = useState<Material[]>(() =>
     (p0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO]).map((m) => {
@@ -63,7 +67,9 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   const [otrosCents, setOtros] = useState(p0?.otrosCents ?? 0)
   const [empaqueCents, setEmpaqueCents] = useState(p0?.empaqueCents ?? config.empaqueCents)
   const [margenPct, setMargen] = useState(p0?.margenPct ?? config.margenPct)
-  const [piezas, setPiezas] = useState(cot?.piezas ?? plantilla?.piezas ?? 1)
+  const [piezas, setPiezas] = useState(m0?.porPlaca ?? origen?.piezas ?? 1) // con mayoreo: piezas por placa
+  const [mayoreo, setMayoreo] = useState(!!m0)
+  const [total, setTotal] = useState(origen?.piezas ?? 1) // con mayoreo: total del pedido
   const [proyecto, setProyecto] = useState(cot?.proyecto ?? figura?.nombre ?? plantilla?.proyecto ?? '')
   const [cliente, setCliente] = useState(cot?.cliente ?? plantilla?.cliente ?? '')
   const [usoInterno, setUsoInterno] = useState(cot?.usoInterno ?? false)
@@ -72,6 +78,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   const [lineas, setLineas] = useState<LineaEncargo[]>(cot?.figuras && cot.figuras.length > 1 ? cot.figuras : [])
   const [agregar, setAgregar] = useState('')
   const encargo = !usoInterno && lineas.length > 1
+  const porPlaca = mayoreo && !encargo ? Math.max(1, piezas) : 0 // 0: sin mayoreo
   const suma = useMemo(() => sumarFiguras(figuras, lineas), [figuras, lineas])
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok' | 'error'>('')
   const [error, setError] = useState('')
@@ -80,8 +87,8 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   const navigate = useNavigate()
   const clientes = useClientes()
 
-  const entrada = useMemo(
-    () => ({
+  const entrada = useMemo(() => {
+    const e = {
         materiales: encargo ? suma.materiales : materiales,
         disenoCents,
         tarifaHoraCents: f.tarifaHoraCents,
@@ -102,13 +109,13 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
         otrosCents,
         margenPct,
         ivaPct: f.ivaPct,
-      }),
-    [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, f, encargo, suma],
-  )
+      }
+    return porPlaca ? aPieza(e, porPlaca, total) : e
+  }, [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, f, encargo, suma, porPlaca, total])
   const d = useMemo(() => cotizar(entrada), [entrada])
   const existente = proyecto.trim() ? figuras.find((x) => x.id === idFigura(proyecto)) : undefined
   // Una figura nueva siempre toma esta cotización como base; una existente, si no es encargo de cliente o si ya era su base
-  const piezasCot = encargo ? 1 : Math.max(1, piezas)
+  const piezasCot = encargo ? 1 : porPlaca ? Math.max(1, total) : Math.max(1, piezas)
   // Un encargo no cambia la base de ninguna de sus figuras
   const esBase = !encargo && !usoInterno && !!proyecto.trim() && (!existente || (marcadaBase ?? (existente.baseCotizacionId === cot?.id || !cliente.trim())))
   const figurasCot = usoInterno ? [] : encargo ? lineas : [{ figuraId: idFigura(proyecto), nombre: proyecto.trim(), cantidad: piezasCot }]
@@ -122,7 +129,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
     setError('')
     if (cot) {
       try {
-        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot }, { uid: user.uid, email: user.email }, esBase)
+        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot, mayoreo: porPlaca ? { porPlaca } : null }, { uid: user.uid, email: user.email }, esBase)
         navigate(`/cotizaciones/${cot.id}`)
       } catch (err) {
         setError(err instanceof Error && err.message.includes('fabricó') ? err.message : 'No se pudo guardar. Intenta de nuevo.')
@@ -135,7 +142,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
       const batch = writeBatch(db)
       const ref = doc(collection(db, 'negocios', negocioId, 'cotizaciones'))
       batch.set(ref, {
-        proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot, estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
+        proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot, ...(porPlaca ? { mayoreo: { porPlaca } } : {}), estado: 'cotizada', uid: user.uid, creado: serverTimestamp(),
       })
       if (esBase) guardarFiguraBase(batch, negocioId, proyecto, ref.id, { entrada, desglose: d })
       await saved(batch.commit())
@@ -246,6 +253,16 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
 
       <section className="flex flex-col gap-3 rounded-3xl bg-white p-5">
         <h2 className="text-lg font-semibold">Tiempo</h2>
+        {!encargo && (
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--green)]" checked={mayoreo} onChange={(e) => { setMayoreo(e.target.checked); if (e.target.checked) setTotal(piezas) }} /><span>Mayoreo: varias piezas por placa{mayoreo && <span className="block text-zinc-600">Captura gramos, tiempos y minutos de la placa completa, como los da el slicer.</span>}</span></label>
+        )}
+        {porPlaca > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            <CampoNumero etiqueta="Piezas por placa" valor={piezas} onCambio={setPiezas} />
+            <CampoNumero etiqueta="Total de piezas" valor={total} onCambio={setTotal} />
+            <p role="status" className="col-span-2 text-sm font-medium">{describirPlacas(porPlaca, total)}</p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           {!encargo && <CampoDuracion etiqueta="Impresión" valor={horas} onCambio={setHoras} />}
           <CampoNumero etiqueta="Post-procesado" unidad="min" valor={post} onCambio={setPost} />
@@ -268,7 +285,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
           <CampoNumero etiqueta="Otros (tornillos, extras)" unidad="$" dinero valor={otrosCents} onCambio={setOtros} />
           <CampoNumero etiqueta="Envío (solo referencia)" unidad="$" dinero valor={envioCents} onCambio={setEnvio} />
           <CampoNumero etiqueta="Margen" unidad="%" valor={margenPct} onCambio={setMargen} />
-          {!encargo && <CampoNumero etiqueta="Cantidad de piezas" valor={piezas} onCambio={setPiezas} />}
+          {!encargo && !porPlaca && <CampoNumero etiqueta="Cantidad de piezas" valor={piezas} onCambio={setPiezas} />}
         </div>
       </section>
 

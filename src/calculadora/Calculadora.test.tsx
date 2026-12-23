@@ -241,3 +241,34 @@ test('sin horas al mes, los gastos fijos siguen por pieza y no se guarda horasPo
   expect(lote.set.mock.calls[0][1].entrada).not.toHaveProperty('horasPorMes')
   cfg.config = undefined
 })
+
+test('mayoreo: se captura la placa y se guarda por pieza con el total del pedido', async () => {
+  lote.set.mockClear()
+  ver()
+  const escribir = async (campo: HTMLElement, v: string) => { await userEvent.clear(campo); await userEvent.type(campo, v) }
+  await escribir(screen.getByLabelText('Gramos'), '50')
+  await escribir(screen.getAllByLabelText('Horas')[0], '5')
+  await escribir(screen.getByLabelText('Post-procesado (min)'), '20')
+  await userEvent.click(screen.getByRole('checkbox', { name: /Mayoreo/ }))
+  expect(screen.queryByLabelText('Cantidad de piezas')).not.toBeInTheDocument()
+  await escribir(screen.getByLabelText('Piezas por placa'), '10')
+  await escribir(screen.getByLabelText('Total de piezas'), '53')
+  expect(screen.getByText('6 placas: 5 de 10 y 1 de 3')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Nombre del proyecto'), 'Llavero')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  const [, guardada] = lote.set.mock.calls[0]
+  expect(guardada).toMatchObject({ piezas: 53, mayoreo: { porPlaca: 10 } })
+  expect(guardada.entrada.materiales[0].gramos).toBe(5)
+  expect(guardada.entrada.horasImpresion).toBe(0.5)
+  expect(guardada.entrada.minutosPostproceso).toBeCloseTo(120 / 53)
+})
+
+test('editar una cotización de mayoreo muestra los valores de la placa', () => {
+  const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 5, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 120 / 53, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0.5, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, margenPct: 100 }
+  ver({ id: 'c1', proyecto: 'Llavero', cliente: '', entrada, desglose: cotizar(entrada), piezas: 53, mayoreo: { porPlaca: 10 }, estado: 'cotizada', creado: new Date() })
+  expect(screen.getByRole('checkbox', { name: /Mayoreo/ })).toBeChecked()
+  expect(screen.getByLabelText('Gramos')).toHaveValue('50')
+  expect(screen.getByLabelText('Post-procesado (min)')).toHaveValue('20')
+  expect(screen.getByLabelText('Piezas por placa')).toHaveValue('10')
+  expect(screen.getByLabelText('Total de piezas')).toHaveValue('53')
+})

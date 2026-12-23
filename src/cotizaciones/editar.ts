@@ -5,7 +5,7 @@ import { saved } from '../lib/saved'
 import { guardarFiguraBase } from '../figuras/figuras'
 import type { Cotizacion } from './useCotizaciones'
 
-export type CambiosCotizacion = Pick<Cotizacion, 'proyecto' | 'cliente' | 'entrada' | 'desglose' | 'piezas' | 'usoInterno' | 'figuras'>
+export type CambiosCotizacion = Pick<Cotizacion, 'proyecto' | 'cliente' | 'entrada' | 'desglose' | 'piezas' | 'usoInterno' | 'figuras' | 'mayoreo'>
 
 // Solo se edita lo que no se ha fabricado: la pieza guarda costo y precio de la cotización.
 // La versión anterior queda en auditoría, en el mismo lote que el cambio.
