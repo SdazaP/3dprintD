@@ -18,12 +18,13 @@ const menu: Destino[] = [
   ['/piezas', 'Piezas', 'piezas'],
   ['/figuras', 'Figuras', 'figuras'],
   ['/filamentos', 'Filamentos', 'filamentos'],
+  ['/cuentas', 'Cuentas', 'cuentas'],
   ['/inversiones', 'Inversiones', 'inversiones'],
   ['/calendario', 'Calendario', 'calendario'],
 ]
 // En celular: las cuatro de todos los días abajo; el resto en "Más"
 const barraMovil: Destino[] = [menu[0], ['/venta', 'Vender', 'venta'], menu[3], menu[4]]
-const enMas: Destino[] = [menu[2], menu[5], menu[6], menu[7], menu[8], ['/catalogos', 'Catálogos', 'catalogos'], ['/config', 'Configuración', 'config']]
+const enMas: Destino[] = [menu[2], menu[5], menu[6], menu[7], menu[8], menu[9], ['/catalogos', 'Catálogos', 'catalogos'], ['/config', 'Configuración', 'config']]
 
 const siguiente: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
 const nombreTema: Record<Theme, string> = { system: 'Tema: sistema', light: 'Tema: claro', dark: 'Tema: oscuro' }
@@ -63,7 +64,7 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-dvh bg-[var(--page)] lg:flex">
-      <aside className="hidden w-60 shrink-0 flex-col bg-[var(--rail)] px-3 pt-4 pb-4 print:hidden lg:sticky lg:top-0 lg:flex lg:h-dvh">
+      <aside className="hidden w-60 shrink-0 flex-col bg-[var(--rail)] px-3 pt-4 pb-4 print:hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto">
         <div className="flex h-12 items-center gap-2.5 px-3 text-[var(--rail-strong)]">
           <Marca className="size-8" />
           <span className="truncate text-lg font-extrabold tracking-tight">{negocio.nombre}</span>

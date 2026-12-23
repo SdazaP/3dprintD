@@ -8,6 +8,7 @@ import VentaPage from './ventas/VentaPage'
 import FiguraPage from './figuras/FiguraPage'
 import CatalogosPage from './catalogo/CatalogosPage'
 import EditarCotizacionPage from './cotizaciones/EditarCotizacionPage'
+import CuentasPage from './cuentas/CuentasPage'
 import InversionesPage from './inversiones/InversionesPage'
 import PiezaPage from './piezas/PiezaPage'
 import PiezasPage from './piezas/PiezasPage'
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="cotizaciones/:cotizacionId/editar" element={<EditarCotizacionPage />} />
         <Route path="piezas" element={<PiezasPage />} />
         <Route path="piezas/:piezaId" element={<PiezaPage />} />
+        <Route path="cuentas" element={<CuentasPage />} />
         <Route path="inversiones" element={<InversionesPage />} />
         <Route path="filamentos" element={<FilamentosPage />} />
         <Route path="config" element={<ConfigPage />} />

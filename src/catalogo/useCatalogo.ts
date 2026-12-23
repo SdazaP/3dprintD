@@ -5,7 +5,7 @@ import { db } from '../firebase'
 import { saved } from '../lib/saved'
 import { useNegocio } from '../negocio/context'
 
-export type ColeccionCatalogo = 'marcas' | 'materiales' | 'clientes'
+export type ColeccionCatalogo = 'marcas' | 'materiales' | 'clientes' | 'cuentas'
 export type Opcion = { id: string; nombre: string }
 
 export const MATERIALES_INICIALES = ['PLA', 'PETG', 'ABS', 'TPU', 'ASA']

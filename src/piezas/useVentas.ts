@@ -16,6 +16,7 @@ export type Venta = {
   ivaPct?: number
   costoRealCents?: number
   gananciaRealCents: number
+  cuentaId?: string // a qué cuenta entró lo cobrado; sin valor, a Efectivo
   uid?: string
   creado: Date
   duplicadoRevisado?: boolean
