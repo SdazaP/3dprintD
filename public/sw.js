@@ -1,6 +1,6 @@
 // Service worker de Impresion 3D: deja abrir la app sin conexión. No guarda datos de Firebase ni de Google
 // (Firestore tiene su propia caché local); solo la app (HTML, JS, CSS, íconos) y las fuentes.
-const CACHE = 'impresion3d-v1'
+const CACHE = 'impresion3d-v2'
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com']
 
 // Al instalar se guarda la app completa: el JS y CSS ya cargaron antes de que existiera el service worker.
@@ -16,8 +16,17 @@ self.addEventListener('install', (event) => {
   )
 })
 
-// shortcut: no se borran los archivos de versiones anteriores (pesan poco); limpiar si la caché crece mucho
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+// Al subir el número de CACHE se borra la caché anterior de la app (por ejemplo, para cambiar los íconos)
+// shortcut: entre números no se borran los archivos de versiones anteriores (pesan poco); subirlo si la caché crece mucho
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      const viejas = (await caches.keys()).filter((k) => k.startsWith('impresion3d-') && k !== CACHE)
+      await Promise.all(viejas.map((k) => caches.delete(k)))
+      await self.clients.claim()
+    })(),
+  ),
+)
 
 // El aviso "Hay una versión nueva" pide activar la versión que espera
 self.addEventListener('message', (event) => {

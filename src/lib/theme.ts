@@ -4,7 +4,7 @@ export type Theme = 'system' | 'light' | 'dark'
 
 // Misma clave y colores que el script en línea de index.html, que aplica el tema antes de pintar
 const KEY = 'theme'
-const barColor = { light: '#eceee9', dark: '#0b0e0c' }
+const barColor = { light: '#f2f4f2', dark: '#0a0f0b' }
 const systemQuery = '(prefers-color-scheme: dark)'
 
 const listeners = new Set<() => void>()
