@@ -16,6 +16,9 @@ vi.mock('firebase/firestore', () => ({
   writeBatch: vi.fn(() => batch),
 }))
 vi.mock('./useConfig', () => ({ useConfig: () => ({ config: CONFIG_INICIAL, tarifa: { id: 't', kwhCents: 200, cp: '90370', fecha: new Date() } }) }))
+const pzs = vi.hoisted(() => ({ lista: [] as unknown[] }))
+vi.mock('../piezas/usePiezas', () => ({ usePiezas: () => pzs.lista }))
+vi.mock('../cotizaciones/useCotizaciones', () => ({ useCotizaciones: () => [] }))
 const { default: ConfigPage } = await import('./ConfigPage')
 
 const ver = () =>
@@ -51,4 +54,22 @@ test('si ya existe, solo actualiza el monto y conserva la fecha', async () => {
   const inversion = batch.set.mock.calls.find((c) => c[0].id === 'impresora-config')![1]
   expect(inversion).toMatchObject({ montoCents: 900000 })
   expect(inversion).not.toHaveProperty('fecha')
+})
+
+test('sin horas al mes avisa que se cobra por pieza y sugiere tu promedio para guardarlo', async () => {
+  const h = new Date()
+  pzs.lista = [{ cotizacionId: 'c1', kwh: 8, luzCents: 1600, estado: 'interna', creado: new Date(h.getFullYear(), h.getMonth() - 1, 10) }] // 8 kWh ÷ 400 W = 20 h
+  batch.set.mockClear()
+  ver()
+  expect(screen.getByText(/se cobran por pieza hasta que guardes/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Usar mi promedio: 20 h (último mes)' }))
+  expect(screen.getByLabelText('Horas de impresión al mes (h)')).toHaveValue('20')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }))
+  expect(batch.set).toHaveBeenCalledWith(expect.objectContaining({ id: 'negocio' }), expect.objectContaining({ horasPorMes: 20 }), { merge: true })
+  pzs.lista = []
+})
+
+test('sin fabricaciones no hay sugerencia', () => {
+  ver()
+  expect(screen.queryByRole('button', { name: /Usar mi promedio/ })).not.toBeInTheDocument()
 })

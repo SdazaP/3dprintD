@@ -11,15 +11,22 @@ import CampoNumero from './CampoNumero'
 import { TARIFA_INICIAL_CENTS, tarifaVencida, type ConfigNegocio } from './tipos'
 import TituloPagina from '../layout/TituloPagina'
 import { useConfig } from './useConfig'
+import { usePiezas } from '../piezas/usePiezas'
+import { useCotizaciones } from '../cotizaciones/useCotizaciones'
+import { energiaPorMes, horasSugeridas, type HorasSugeridas } from '../piezas/energia'
 
 export default function ConfigPage() {
   const { config, tarifa } = useConfig()
+  const piezas = usePiezas()
+  const cotizaciones = useCotizaciones()
+  const [hoy] = useState(() => new Date())
   if (config === undefined || tarifa === undefined) return null
+  const sugerencia = piezas && cotizaciones ? horasSugeridas(energiaPorMes(piezas, new Map(cotizaciones.map((c) => [c.id, c]))), config.potenciaW, hoy) : null
   return (
     <div className="flex flex-col gap-4 pb-10">
       <TituloPagina titulo="Configuración" subtitulo="La tarifa de luz y los parámetros con los que cotizas." />
       <TarifaLuz cp={config.cp} tarifa={tarifa} />
-      <Parametros inicial={config} />
+      <Parametros inicial={config} sugerencia={sugerencia} />
       <Link to="/catalogos" className="fila flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-white px-5 py-4">
         <span><span className="block font-semibold">Catálogos</span><span className="text-sm text-zinc-600">Marcas, materiales y clientes de las listas</span></span>
         <span aria-hidden="true" className="text-zinc-600">›</span>
@@ -74,10 +81,11 @@ function TarifaLuz({ cp, tarifa }: { cp: string; tarifa: ReturnType<typeof useCo
   )
 }
 
-function Parametros({ inicial }: { inicial: ConfigNegocio }) {
+function Parametros({ inicial, sugerencia }: { inicial: ConfigNegocio; sugerencia: HorasSugeridas | null }) {
   const { id } = useNegocio()
   const [c, setC] = useState(inicial)
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok' | 'error'>('')
+  const [clave, setClave] = useState(0) // CampoNumero guarda su texto: se vuelve a montar al usar la sugerencia
   const set = <K extends keyof ConfigNegocio>(k: K) => (v: ConfigNegocio[K]) => setC((p) => ({ ...p, [k]: v }))
 
   async function guardar(e: React.FormEvent) {
@@ -109,11 +117,21 @@ function Parametros({ inicial }: { inicial: ConfigNegocio }) {
         <CampoNumero etiqueta="Costo impresora" unidad="$" dinero valor={c.impresoraCents} onCambio={set('impresoraCents')} />
         <CampoNumero etiqueta="Vida útil" unidad="hrs" valor={c.vidaUtilHoras} onCambio={set('vidaUtilHoras')} />
         <CampoNumero etiqueta="Gastos fijos al mes" unidad="$" dinero valor={c.gastosMensualesCents} onCambio={set('gastosMensualesCents')} />
-        <CampoNumero etiqueta="Piezas por mes" valor={c.piezasPorMes} onCambio={set('piezasPorMes')} />
+        <CampoNumero key={clave} etiqueta="Horas de impresión al mes" unidad="h" valor={c.horasPorMes ?? 0} onCambio={set('horasPorMes')} />
         <CampoNumero etiqueta="Caja / empaque" unidad="$" dinero valor={c.empaqueCents} onCambio={set('empaqueCents')} />
         <CampoNumero etiqueta="Margen de ganancia" unidad="%" valor={c.margenPct} onCambio={set('margenPct')} />
         <CampoNumero etiqueta="IVA" unidad="%" valor={c.ivaPct} onCambio={set('ivaPct')} />
       </div>
+      {!inicial.horasPorMes && (
+        <div role="status" className="flex flex-col gap-2 rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
+          <p>Los gastos fijos se cobran por pieza hasta que guardes tus horas de impresión al mes. Con ellas se reparten según lo que tarda cada pieza.</p>
+          {sugerencia && (
+            <button type="button" onClick={() => { set('horasPorMes')(sugerencia.horas); setClave((k) => k + 1) }} className="min-h-11 self-start rounded-xl border border-amber-900/30 bg-white px-4">
+              Usar mi promedio: {sugerencia.horas} h {sugerencia.incompleto ? '(este mes, aún incompleto)' : `(${sugerencia.meses === 1 ? 'último mes' : `promedio de ${sugerencia.meses} meses`})`}
+            </button>
+          )}
+        </div>
+      )}
       <button className="min-h-11 rounded-xl bg-primary px-4 text-white disabled:opacity-50" disabled={estado === 'guardando'}>Guardar parámetros</button>
       {estado === 'ok' && <p role="status" className="text-sm text-green-800">Guardado.</p>}
       {estado === 'error' && <p role="alert" className="text-sm text-red-700">No se pudo guardar. Intenta de nuevo.</p>}

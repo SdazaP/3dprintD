@@ -39,3 +39,18 @@ export function energiaPorMes(piezas: Pick<Pieza, 'cotizacionId' | 'kwh' | 'luzC
 }
 
 export const formatKwh = (kwh: number) => `${kwh.toLocaleString('es-MX', { maximumFractionDigits: 1 })} kWh`
+
+export type HorasSugeridas = { horas: number; meses: number; incompleto: boolean }
+
+// Promedio de horas de impresión fabricadas al mes, para sugerir "Horas de impresión al mes".
+// Usa los 3 meses completos anteriores que tengan fabricaciones; si no hay, el mes en curso (incompleto).
+// shortcut: horas = kWh ÷ potencia de hoy; si cambiaste de impresora, el promedio se desvía. Guardar horas por pieza lo corrige.
+export function horasSugeridas(meses: EnergiaMes[], potenciaW: number, hoy: Date): HorasSugeridas | null {
+  if (potenciaW <= 0) return null
+  const mes = (atras: number) => diaLocal(new Date(hoy.getFullYear(), hoy.getMonth() - atras, 1)).slice(0, 7)
+  const kwhDe = (m: string) => meses.find((x) => x.mes === m && x.kwh > 0)?.kwh
+  const completos = [mes(1), mes(2), mes(3)].map(kwhDe).filter((k) => k !== undefined)
+  const kwh = completos.length ? completos.reduce((s, k) => s + k, 0) / completos.length : kwhDe(mes(0))
+  if (kwh === undefined) return null
+  return { horas: Math.max(1, Math.round((kwh * 1000) / potenciaW)), meses: completos.length || 1, incompleto: !completos.length }
+}
