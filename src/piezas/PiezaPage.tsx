@@ -5,6 +5,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/context'
 import { archivar } from '../auditoria/archivar'
 import ConfirmarArchivado from '../auditoria/ConfirmarArchivado'
+import { EFECTIVO, nombreCuenta } from '../cuentas/cuentas'
+import SelectCuenta from '../cuentas/SelectCuenta'
+import { useCuentas } from '../cuentas/useCuentas'
 import CampoNumero from '../config/CampoNumero'
 import { useConfig } from '../config/useConfig'
 import { nombreFilamento } from '../filamentos/tipos'
@@ -39,6 +42,7 @@ export default function PiezaPage() {
 
 function Detalle({ pieza, venta, ivaPct, vendidas }: { pieza: Pieza; venta: Venta | null; ivaPct: number; vendidas: number }) {
   const avance = avanceVenta(pieza, vendidas)
+  const cuentas = useCuentas()
   const negocio = useNegocio()
   const user = useAuth()!
   const navigate = useNavigate()
@@ -95,6 +99,7 @@ function Detalle({ pieza, venta, ivaPct, vendidas }: { pieza: Pieza; venta: Vent
       {venta && !editando && (
         <section aria-label="Ganancia real" className="tarjeta-oscura flex flex-col gap-3 rounded-2xl p-6">
           <p className="text-base font-semibold">Ganancia real</p>
+          <p className="text-sm">Cobraste {formatMXN(venta.cobradoCents)} en {nombreCuenta(cuentas, venta.cuentaId)}</p>
           <p className={`numeral text-[2.75rem] ${venta.gananciaRealCents < 0 ? 'text-red-700' : ''}`}>{formatMXN(venta.gananciaRealCents)}</p>
           {gananciaCot !== undefined && (
             <p className="text-base font-medium">
@@ -209,6 +214,8 @@ function VenderForm({ pieza, ivaPct, venta, onCerrar }: { pieza: Pieza; ivaPct: 
   const negocio = useNegocio()
   const user = useAuth()!
   const [cobrado, setCobrado] = useState(venta?.cobradoCents ?? pieza.precioCotizadoCents)
+  const cuentas = useCuentas()
+  const [cuentaId, setCuentaId] = useState(venta?.cuentaId ?? EFECTIVO.id)
   const [incluyeIva, setIncluyeIva] = useState(venta?.incluyeIva ?? true)
   const [fecha, setFecha] = useState(() => venta?.fecha ?? new Date().toLocaleDateString('en-CA')) // AAAA-MM-DD en hora local
   const [cliente, setCliente] = useState(venta?.cliente ?? pieza.cliente)
@@ -217,7 +224,7 @@ function VenderForm({ pieza, ivaPct, venta, onCerrar }: { pieza: Pieza; ivaPct: 
   const [cambios, setCambios] = useState<Cambio[] | null>(null)
   const costo = venta?.costoRealCents ?? pieza.costoRealCents
   const previa = calcularVenta(cobrado, incluyeIva, ivaPct, costo)
-  const datos = { cobradoCents: cobrado, incluyeIva, ivaPct, fecha, cliente: cliente.trim() }
+  const datos = { cobradoCents: cobrado, incluyeIva, ivaPct, fecha, cliente: cliente.trim(), cuentaId }
 
   async function guardarEdicion() {
     setEnviando(true)
@@ -236,7 +243,7 @@ function VenderForm({ pieza, ivaPct, venta, onCerrar }: { pieza: Pieza; ivaPct: 
     if (cobrado <= 0) return
     setError('')
     if (venta) {
-      const c = cambiosVenta(venta, { ...datos, ...previa, proyecto: venta.proyecto })
+      const c = cambiosVenta(venta, { ...datos, ...previa, proyecto: venta.proyecto }, cuentas)
       if (c.length === 0) setError('No has cambiado nada.')
       else setCambios(c)
       return
@@ -257,6 +264,7 @@ function VenderForm({ pieza, ivaPct, venta, onCerrar }: { pieza: Pieza; ivaPct: 
         <CampoNumero etiqueta="Cobrado" unidad="$" dinero valor={cobrado} onCambio={setCobrado} />
         <label className="flex flex-col gap-1 text-sm">Fecha<input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base" /></label>
         <div className="col-span-2"><SelectCatalogo etiqueta="Cliente" col="clientes" opciones={clientes} valor={cliente} onCambio={setCliente} textoNuevo="+ Nuevo cliente…" sinValor="Sin cliente" /></div>
+        <div className="col-span-2"><SelectCuenta etiqueta="Medio de pago" valor={cuentaId} onCambio={setCuentaId} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5 accent-[var(--green)]" checked={incluyeIva} onChange={(e) => setIncluyeIva(e.target.checked)} />Lo cobrado incluye IVA ({ivaPct} %)</label>
       <p className="rounded-2xl bg-[var(--pos-bg)] px-4 py-3 text-sm text-zinc-600">Ganancia real: <strong className="text-base text-[var(--green)]" data-testid="ganancia-previa">{formatMXN(previa.gananciaRealCents)}</strong> (neto {formatMXN(previa.netoCents)} − costo {formatMXN(costo)})</p>

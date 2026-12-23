@@ -26,7 +26,8 @@ export default function SelectCatalogo({ etiqueta, col, opciones, valor, onCambi
     const nombre = (nuevo ?? '').trim()
     if (!idCatalogo(nombre)) return
     setError('')
-    const existente = buscarOpcion(opciones, nombre)
+    // También por id: el nombre anterior de una opción renombrada es la misma opción; agregarlo le regresaría el nombre viejo
+    const existente = buscarOpcion(opciones, nombre) ?? opciones.find((o) => o.id === idCatalogo(nombre))
     try {
       if (!existente) await agregarACatalogo(id, col, [nombre])
       onCambio(existente?.nombre ?? nombre)

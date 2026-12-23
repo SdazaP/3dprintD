@@ -5,6 +5,9 @@ import SelectCatalogo from '../catalogo/SelectCatalogo'
 import { useClientes } from '../catalogo/useClientes'
 import CampoNumero from '../config/CampoNumero'
 import { useConfig } from '../config/useConfig'
+import { EFECTIVO } from '../cuentas/cuentas'
+import SelectCuenta from '../cuentas/SelectCuenta'
+import { useCuentas } from '../cuentas/useCuentas'
 import { useCotizaciones, type Cotizacion } from '../cotizaciones/useCotizaciones'
 import Ficha from '../figuras/Ficha'
 import { useFiguras, type Figura } from '../figuras/figuras'
@@ -67,6 +70,8 @@ function Ticket({ figuras, cots, ivaPct, iniciales, clienteInicial, editar }: { 
   const clientes = useClientes()
   const [lineas, setLineas] = useState(iniciales)
   const [cliente, setCliente] = useState(editar?.cliente ?? clienteInicial ?? '')
+  const cuentas = useCuentas()
+  const [cuentaId, setCuentaId] = useState(editar?.cuentaId ?? EFECTIVO.id)
   const [buscar, setBuscar] = useState('')
   const [vista, setVista] = useState<'existencia' | 'apartadas'>(iniciales.some((l) => l.cotizacionId) ? 'apartadas' : 'existencia')
   const [fecha, setFecha] = useState(() => editar?.fecha ?? new Date().toLocaleDateString('en-CA')) // AAAA-MM-DD en hora local
@@ -103,7 +108,7 @@ function Ticket({ figuras, cots, ivaPct, iniciales, clienteInicial, editar }: { 
   }
   const setLinea = (clave: string, p: Partial<LineaTicket>) => setLineas((x) => x.map((l) => (l.clave === clave ? { ...l, ...p } : l)))
 
-  const datosVenta = { cobradoCents: cobrado, incluyeIva, ivaPct, fecha, cliente }
+  const datosVenta = { cobradoCents: cobrado, incluyeIva, ivaPct, fecha, cliente, cuentaId }
 
   async function guardarEdicion() {
     if (!editar) return
@@ -125,7 +130,7 @@ function Ticket({ figuras, cots, ivaPct, iniciales, clienteInicial, editar }: { 
     try {
       const venta = armarVenta(lineas, datosVenta) // valida antes de mostrar "guardando"
       if (editar) {
-        const c = cambiosVenta(editar, venta)
+        const c = cambiosVenta(editar, venta, cuentas)
         if (c.length === 0) throw new Error('No has cambiado nada.')
         setCambios(c)
         return
@@ -134,6 +139,7 @@ function Ticket({ figuras, cots, ivaPct, iniciales, clienteInicial, editar }: { 
       setUltima((await registrarVenta(negocioId, lineas, datosVenta, user.uid)) ?? '')
       setLineas([])
       setCobradoTexto(null)
+      setCuentaId(EFECTIVO.id)
       setEstado('ok')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo registrar la venta.')
@@ -232,6 +238,7 @@ function Ticket({ figuras, cots, ivaPct, iniciales, clienteInicial, editar }: { 
             ))}
           </ul>
           <SelectCatalogo etiqueta="Cliente" col="clientes" opciones={clientes} valor={cliente} onCambio={setCliente} textoNuevo="+ Nuevo cliente…" sinValor="Sin cliente" />
+          <SelectCuenta etiqueta="Medio de pago" valor={cuentaId} onCambio={setCuentaId} />
           <div>
             <p className="text-sm text-zinc-600">Total{cobrado !== suma ? ' cobrado' : ''}</p>
             <p className="text-5xl font-extrabold tracking-tight tabular-nums" data-testid="total-ticket">{formatMXN(cobrado)}</p>

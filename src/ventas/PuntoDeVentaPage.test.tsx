@@ -7,6 +7,7 @@ const datos = vi.hoisted(() => ({ figuras: [] as unknown[], cots: [] as unknown[
 vi.mock('../figuras/figuras', () => ({ useFiguras: () => datos.figuras }))
 vi.mock('../cotizaciones/useCotizaciones', () => ({ useCotizaciones: () => datos.cots }))
 vi.mock('../piezas/useVentas', () => ({ useVentas: () => datos.ventas }))
+vi.mock('../cuentas/useCuentas', () => ({ useCuentas: () => [{ id: 'efectivo', nombre: 'Efectivo' }, { id: 'banco', nombre: 'BBVA' }] }))
 vi.mock('../config/useConfig', () => ({ useConfig: () => ({ config: { ivaPct: 16 } }) }))
 vi.mock('../catalogo/useClientes', () => ({ useClientes: () => [{ id: 'juan', nombre: 'Juan' }] }))
 vi.mock('../negocio/context', () => ({ useNegocio: () => ({ id: 'n1' }) }))
@@ -30,9 +31,12 @@ test('agrega lo que hay en existencia, cobra la suma y registra el ticket', asyn
   await userEvent.type(screen.getByLabelText('Cantidad (de 3)'), '2')
   expect(screen.getByLabelText('Cobrado ($)')).toHaveValue('232.00')
   expect(screen.getByTestId('ganancia-ticket')).toHaveTextContent('$100.00')
+  expect(screen.getByLabelText('Medio de pago')).toHaveValue('Efectivo')
+  await userEvent.selectOptions(screen.getByLabelText('Medio de pago'), 'BBVA')
   await userEvent.click(screen.getByRole('button', { name: 'Registrar venta' }))
-  expect(registrar).toHaveBeenCalledWith('n1', [expect.objectContaining({ figuraId: 'dragon', cantidad: 2 })], expect.objectContaining({ cobradoCents: 23200, incluyeIva: true }), 'u1')
+  expect(registrar).toHaveBeenCalledWith('n1', [expect.objectContaining({ figuraId: 'dragon', cantidad: 2 })], expect.objectContaining({ cobradoCents: 23200, incluyeIva: true, cuentaId: 'banco' }), 'u1')
   expect(await screen.findByRole('status')).toHaveTextContent('Venta registrada')
+  expect(screen.getByLabelText('Medio de pago')).toHaveValue('Efectivo') // la siguiente venta empieza en Efectivo
 })
 
 test('no deja vender más de lo disponible', async () => {

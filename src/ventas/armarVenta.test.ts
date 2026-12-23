@@ -12,11 +12,11 @@ vi.mock('firebase/firestore', () => ({
 const { anularVentaFiguras, armarVenta, cambiosVenta, editarVentaFiguras, lineasApartadas, registrarVenta, ticketDeVenta } = await import('./armarVenta')
 
 const dragon = { clave: 'dragon', figuraId: 'dragon', nombre: 'Dragón', cantidad: 2, precioUnitCents: 11600, costoUnitCents: 5000, disponible: 3 }
-const datos = { cobradoCents: 23200, incluyeIva: true, ivaPct: 16, fecha: '2026-12-21', cliente: ' Juan ' }
+const datos = { cobradoCents: 23200, incluyeIva: true, ivaPct: 16, fecha: '2026-12-21', cliente: ' Juan ', cuentaId: 'banco' }
 
 test('la ganancia es lo cobrado sin IVA menos el costo unitario × cantidad', () => {
   const v = armarVenta([dragon], datos)
-  expect(v).toMatchObject({ proyecto: 'Dragón ×2', cliente: 'Juan', costoRealCents: 10000, netoCents: 20000, gananciaRealCents: 10000 })
+  expect(v).toMatchObject({ proyecto: 'Dragón ×2', cliente: 'Juan', cuentaId: 'banco', costoRealCents: 10000, netoCents: 20000, gananciaRealCents: 10000 })
   expect(v.lineas).toEqual([{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 2, precioUnitCents: 11600, costoUnitCents: 5000 }])
 })
 
@@ -84,6 +84,7 @@ test('editar mueve solo la diferencia de unidades y guarda la versión anterior'
 })
 
 test('la lista de cambios trae solo lo que cambió', () => {
-  expect(cambiosVenta(guardada, guardada)).toEqual([])
-  expect(cambiosVenta(guardada, { ...guardada, cliente: '', fecha: '2026-12-20' })).toEqual([{ campo: 'Cliente', antes: 'Juan', despues: 'Sin cliente' }, { campo: 'Fecha', antes: '21/12/2026', despues: '20/12/2026' }])
+  const cuentas = [{ id: 'efectivo', nombre: 'Efectivo' }, { id: 'banco', nombre: 'BBVA' }]
+  expect(cambiosVenta(guardada, guardada, cuentas)).toEqual([])
+  expect(cambiosVenta(guardada, { ...guardada, cliente: '', fecha: '2026-12-20', cuentaId: 'banco' }, cuentas)).toEqual([{ campo: 'Cliente', antes: 'Juan', despues: 'Sin cliente' }, { campo: 'Fecha', antes: '21/12/2026', despues: '20/12/2026' }, { campo: 'Medio de pago', antes: 'Efectivo', despues: 'BBVA' }])
 })

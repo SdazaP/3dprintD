@@ -64,12 +64,12 @@ test('fabricar sin conexión termina aunque el servidor no confirme', async () =
 })
 
 const pieza = { id: 'p1', proyecto: 'Dragón', cliente: '', costoRealCents: 7443, estado: 'fabricada' } as Pieza
-const venta = { cobradoCents: 17269, incluyeIva: true, ivaPct: 16, fecha: '2026-12-19', cliente: 'Juan' }
+const venta = { cobradoCents: 17269, incluyeIva: true, ivaPct: 16, fecha: '2026-12-19', cliente: 'Juan', cuentaId: 'banco' }
 
 test('vender: un lote con la venta y la pieza marcada como vendida con su ganancia real', async () => {
   batch.commit.mockResolvedValue(undefined)
   await vender('n1', pieza, venta, 'u1')
-  expect(batch.set).toHaveBeenCalledWith(expect.objectContaining({ id: 'nuevo1' }), expect.objectContaining({ piezaId: 'p1', cobradoCents: 17269, netoCents: 14887, gananciaRealCents: 7444 }))
+  expect(batch.set).toHaveBeenCalledWith(expect.objectContaining({ id: 'nuevo1' }), expect.objectContaining({ piezaId: 'p1', cuentaId: 'banco', cobradoCents: 17269, netoCents: 14887, gananciaRealCents: 7444 }))
   expect(batch.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }), expect.objectContaining({ estado: 'vendida', ventaId: 'nuevo1', gananciaRealCents: 7444 }))
 })
 
@@ -85,7 +85,7 @@ test('editar una venta por lote corrige la venta y la pieza, y guarda la versió
   batch.commit.mockResolvedValue(undefined)
   const pieza = { id: 'p1', costoRealCents: 7443 } as Pieza
   const venta = { id: 'v1', proyecto: 'Dragón', fecha: '2026-12-21', cobradoCents: 17269, netoCents: 14887, gananciaRealCents: 7444, costoRealCents: 7443, creado: new Date() }
-  await editarVentaLote('n1', pieza, venta, { cobradoCents: 11600, incluyeIva: true, ivaPct: 16, fecha: '2026-12-20', cliente: '' }, { uid: 'u1', email: null })
+  await editarVentaLote('n1', pieza, venta, { cobradoCents: 11600, incluyeIva: true, ivaPct: 16, fecha: '2026-12-20', cliente: '', cuentaId: 'efectivo' }, { uid: 'u1', email: null })
   expect(batch.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'v1' }), expect.objectContaining({ cobradoCents: 11600, netoCents: 10000, gananciaRealCents: 2557, fecha: '2026-12-20' }))
   expect(batch.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }), { netoCents: 10000, gananciaRealCents: 2557 })
   expect(batch.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accion: 'editar', antes: expect.objectContaining({ cobradoCents: 17269 }) }))

@@ -2,6 +2,8 @@ import { collection, doc, increment, serverTimestamp, writeBatch, type WriteBatc
 import { armarArchivado, type Actor } from '../auditoria/archivar'
 import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import { db } from '../firebase'
+import type { Opcion } from '../catalogo/useCatalogo'
+import { nombreCuenta } from '../cuentas/cuentas'
 import type { Figura } from '../figuras/figuras'
 import type { Cambio } from '../layout/ConfirmarCambios'
 import { formatMXN } from '../lib/money'
@@ -45,7 +47,7 @@ export function lineasApartadas(c: Cotizacion): LineaTicket[] {
 
 export const sumaTicket = (lineas: LineaTicket[]) => lineas.reduce((s, l) => s + l.precioUnitCents * l.cantidad, 0)
 
-export type DatosTicket = { cobradoCents: number; incluyeIva: boolean; ivaPct: number; fecha: string; cliente: string }
+export type DatosTicket = { cobradoCents: number; incluyeIva: boolean; ivaPct: number; fecha: string; cliente: string; cuentaId: string }
 
 // Valida contra lo que la app ve y calcula la ganancia sobre el costo unitario de la base
 export function armarVenta(lineas: LineaTicket[], v: DatosTicket) {
@@ -61,6 +63,7 @@ export function armarVenta(lineas: LineaTicket[], v: DatosTicket) {
     proyecto: lineas.map((l) => (l.cantidad > 1 ? `${l.nombre} ×${l.cantidad}` : l.nombre)).join(', '),
     cliente: v.cliente.trim(),
     fecha: v.fecha,
+    cuentaId: v.cuentaId,
     cobradoCents: v.cobradoCents,
     incluyeIva: v.incluyeIva,
     ivaPct: v.ivaPct,
@@ -128,14 +131,15 @@ export function ticketDeVenta(venta: Venta, figuras: Figura[], cots: Cotizacion[
   return { figuras: figurasAntes, cots: cotsAntes, lineas }
 }
 
-type DatosComparables = Pick<Venta, 'proyecto' | 'cliente' | 'fecha' | 'cobradoCents' | 'incluyeIva' | 'gananciaRealCents' | 'lineas'>
+type DatosComparables = Pick<Venta, 'proyecto' | 'cliente' | 'fecha' | 'cobradoCents' | 'incluyeIva' | 'gananciaRealCents' | 'lineas' | 'cuentaId'>
 
 // Qué cambia entre la venta guardada y la editada, para confirmarlo antes de guardar
-export function cambiosVenta(antes: DatosComparables, despues: DatosComparables): Cambio[] {
+export function cambiosVenta(antes: DatosComparables, despues: DatosComparables, cuentas: Opcion[]): Cambio[] {
   const filas: [string, (v: DatosComparables) => string][] = [
     ['Figuras', (v) => v.lineas?.map((l) => `${l.cantidad} × ${l.nombre}${l.cotizacionId ? ' (apartada)' : ''} a ${formatMXN(l.precioUnitCents)}`).join(', ') ?? v.proyecto],
     ['Cliente', (v) => v.cliente || 'Sin cliente'],
     ['Fecha', (v) => v.fecha.split('-').reverse().join('/')],
+    ['Medio de pago', (v) => nombreCuenta(cuentas, v.cuentaId)],
     ['Cobrado', (v) => formatMXN(v.cobradoCents)],
     ['Incluye IVA', (v) => (v.incluyeIva ? 'Sí' : 'No')],
     ['Ganancia real', (v) => formatMXN(v.gananciaRealCents)],

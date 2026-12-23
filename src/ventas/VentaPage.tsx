@@ -4,6 +4,8 @@ import { useAuth } from '../auth/context'
 import ConfirmarArchivado from '../auditoria/ConfirmarArchivado'
 import EncabezadoDetalle from '../layout/EncabezadoDetalle'
 import { formatMXN } from '../lib/money'
+import { nombreCuenta } from '../cuentas/cuentas'
+import { useCuentas } from '../cuentas/useCuentas'
 import { useCotizaciones } from '../cotizaciones/useCotizaciones'
 import { useFiguras } from '../figuras/figuras'
 import { useNegocio } from '../negocio/context'
@@ -16,6 +18,7 @@ export default function VentaPage() {
   const ventas = useVentas()
   const cots = useCotizaciones()
   const figuras = useFiguras()
+  const cuentas = useCuentas()
   const negocio = useNegocio()
   const user = useAuth()!
   const navigate = useNavigate()
@@ -66,6 +69,7 @@ export default function VentaPage() {
           <p className="text-base font-semibold">Ganancia real</p>
           <p className={`numeral text-[2.25rem] ${v.gananciaRealCents < 0 ? 'text-red-700' : ''}`}>{formatMXN(v.gananciaRealCents)}</p>
           <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
+            <dt>Medio de pago</dt><dd className="text-right">{nombreCuenta(cuentas, v.cuentaId)}</dd>
             <dt>Cobrado{v.incluyeIva ? ' (con IVA)' : ''}</dt><dd className="text-right tabular-nums">{formatMXN(v.cobradoCents)}</dd>
             <dt>Neto sin IVA</dt><dd className="text-right tabular-nums">{formatMXN(v.netoCents)}</dd>
             {v.costoRealCents !== undefined && <><dt>Costo</dt><dd className="text-right tabular-nums">{formatMXN(v.costoRealCents)}</dd></>}

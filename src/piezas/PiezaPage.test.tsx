@@ -10,6 +10,7 @@ const vender = vi.fn().mockResolvedValue(undefined)
 vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('../catalogo/useClientes', () => ({ useClientes: () => [{ id: 'ana', nombre: 'Ana' }, { id: 'juan', nombre: 'Juan' }] }))
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(), onSnapshot: vi.fn(() => () => {}) }))
+vi.mock('../cuentas/useCuentas', () => ({ useCuentas: () => [{ id: 'efectivo', nombre: 'Efectivo' }, { id: 'banco', nombre: 'BBVA' }] }))
 vi.mock('./useVentas', () => ({ useVentas: () => [] }))
 vi.mock('./vender', () => ({ vender: (...a: unknown[]) => vender(...a) }))
 vi.mock('../filamentos/useFilamentos', () => ({
@@ -58,7 +59,7 @@ test('registra la venta con lo capturado', async () => {
   await userEvent.type(screen.getByLabelText('Cobrado ($)'), '116')
   await userEvent.click(screen.getByLabelText(/incluye IVA/))
   await userEvent.click(screen.getByRole('button', { name: 'Registrar venta' }))
-  expect(vender).toHaveBeenCalledWith('n1', expect.objectContaining({ id: 'p1' }), expect.objectContaining({ cobradoCents: 11600, incluyeIva: false, ivaPct: 16, cliente: 'Juan' }), 'u1')
+  expect(vender).toHaveBeenCalledWith('n1', expect.objectContaining({ id: 'p1' }), expect.objectContaining({ cobradoCents: 11600, incluyeIva: false, ivaPct: 16, cliente: 'Juan', cuentaId: 'efectivo' }), 'u1')
 })
 
 test('muestra el filamento usado, con carretes archivados y eliminados', () => {

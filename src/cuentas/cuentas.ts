@@ -6,6 +6,8 @@ export const EFECTIVO: Opcion = { id: 'efectivo', nombre: 'Efectivo' }
 
 export const conEfectivo = (activas: Opcion[]) => [EFECTIVO, ...activas.filter((c) => c.id !== EFECTIVO.id)]
 
+export const nombreCuenta = (cuentas: Opcion[], id = EFECTIVO.id) => cuentas.find((c) => c.id === id)?.nombre ?? id
+
 type VentaCuenta = Pick<Venta, 'id' | 'proyecto' | 'cliente' | 'fecha' | 'cobradoCents' | 'cuentaId' | 'piezaId' | 'creado'>
 export type Renglon = { id: string; cuentaId: string; fecha: string; creado: Date; concepto: string; detalle: string; montoCents: number; enlace?: string }
 

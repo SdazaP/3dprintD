@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { tituloMes } from '../calendario/calendario'
+import { nombreCuenta } from '../cuentas/cuentas'
+import { useCuentas } from '../cuentas/useCuentas'
 import { formatMXN } from '../lib/money'
 import { limpiar } from '../lib/texto'
 import type { Venta } from '../piezas/useVentas'
 
 // Todas las ventas, de la más reciente a la más antigua, con los totales de lo que se está viendo
 export default function HistorialVentas({ ventas }: { ventas: Venta[] }) {
+  const cuentas = useCuentas()
   const [buscar, setBuscar] = useState('')
   const [mes, setMes] = useState('')
   const q = limpiar(buscar)
@@ -40,7 +43,7 @@ export default function HistorialVentas({ ventas }: { ventas: Venta[] }) {
               <Link to={v.piezaId ? `/piezas/${v.piezaId}` : `/ventas/${v.id}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-3 py-3 text-sm">
                 <span className="min-w-0">
                   <span className="block truncate text-[0.9375rem] font-bold">{v.proyecto}</span>
-                  <span className="block truncate text-zinc-600">{[v.fecha.split('-').reverse().join('/'), v.cliente || 'Sin cliente'].join(' · ')}</span>
+                  <span className="block truncate text-zinc-600">{[v.fecha.split('-').reverse().join('/'), v.cliente || 'Sin cliente', nombreCuenta(cuentas, v.cuentaId)].join(' · ')}</span>
                 </span>
                 <span className="shrink-0 text-right">
                   <span className="block text-base font-extrabold tabular-nums">{formatMXN(v.cobradoCents)}</span>

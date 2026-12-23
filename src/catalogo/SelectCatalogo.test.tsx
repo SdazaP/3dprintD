@@ -57,3 +57,14 @@ test('un valor que ya no está en el catálogo sigue como opción', () => {
   render(<Prueba inicial="Elegoo" />)
   expect(screen.getByLabelText('Marca')).toHaveValue('Elegoo')
 })
+
+test('escribir el nombre anterior de una opción renombrada elige esa opción, sin regresarle el nombre', async () => {
+  agregar.mockClear()
+  opciones.push({ id: 'banco', nombre: 'BBVA' })
+  render(<Prueba />)
+  await userEvent.selectOptions(screen.getByLabelText('Marca'), '+ Nueva marca…')
+  await userEvent.type(screen.getByLabelText('Marca'), 'Banco{Enter}')
+  expect(agregar).not.toHaveBeenCalled()
+  expect(screen.getByRole('status')).toHaveTextContent('BBVA')
+  opciones.pop()
+})

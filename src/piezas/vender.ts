@@ -5,7 +5,7 @@ import { saved } from '../lib/saved'
 import { calcularVenta, type Pieza } from './tipos'
 import type { Venta } from './useVentas'
 
-export type DatosVenta = { cobradoCents: number; incluyeIva: boolean; ivaPct: number; fecha: string; cliente: string }
+export type DatosVenta = { cobradoCents: number; incluyeIva: boolean; ivaPct: number; fecha: string; cliente: string; cuentaId: string }
 
 // Un solo lote: crea la venta y marca la pieza como vendida. Funciona sin conexión.
 // shortcut: sin transacción, dos socios que vendan la misma pieza a la vez y sin conexión la duplicarían.
@@ -20,6 +20,7 @@ export async function vender(negocioId: string, pieza: Pieza, v: DatosVenta, uid
     proyecto: pieza.proyecto,
     cliente: v.cliente,
     fecha: v.fecha,
+    cuentaId: v.cuentaId,
     cobradoCents: v.cobradoCents,
     incluyeIva: v.incluyeIva,
     ivaPct: v.ivaPct,
