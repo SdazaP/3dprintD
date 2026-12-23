@@ -86,12 +86,21 @@ test('elegir un carrete del inventario rellena y muestra su costo y peso', async
 test('editar precarga la cotización, recalcula con la tarifa de luz de hoy y guarda la versión anterior en auditoría', async () => {
   const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 100, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0, tarifaKwhCents: 150, envioCents: 0, otrosCents: 0, margenPct: 100 }
   const cot: Cotizacion = { id: 'c1', proyecto: 'Maceta', cliente: 'Ana', entrada, desglose: cotizar(entrada), piezas: 1, estado: 'cotizada', creado: new Date() }
+  lote.update.mockClear()
   ver(cot)
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Luz$1.50/kWh$2.00/kWh')
+  await userEvent.click(screen.getByRole('button', { name: 'Usar los de hoy' }))
   expect(screen.getByLabelText('Nombre del proyecto')).toHaveValue('Maceta')
   expect(screen.getByLabelText('Gramos')).toHaveValue('100')
   await userEvent.clear(screen.getByLabelText('Cantidad de piezas'))
   await userEvent.type(screen.getByLabelText('Cantidad de piezas'), '2')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Piezas12')
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Precio total$116.00$232.00')
+  await userEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+  expect(lote.update).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Aceptar cambios' }))
   expect(lote.update).toHaveBeenCalledWith('negocios/n1/cotizaciones/c1', expect.objectContaining({ piezas: 2, entrada: expect.objectContaining({ tarifaKwhCents: 200 }) }))
   expect(lote.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accion: 'editar', entidadId: 'c1', antes: expect.objectContaining({ piezas: 1 }) }))
 })
@@ -198,22 +207,25 @@ test('cotizar de nuevo una cotización de uso interno la copia como cotización 
   cotsMock.lista = []
 })
 
-test('al editar avisa cuánto cambió el precio con los parámetros de hoy', () => {
+test('al editar avisa cuánto cambió el precio con los parámetros de hoy', async () => {
   const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 100, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 2, tarifaKwhCents: 150, envioCents: 0, otrosCents: 0, margenPct: 100 }
   const cot: Cotizacion = { id: 'c1', proyecto: 'Maceta', cliente: '', entrada, desglose: cotizar(entrada), piezas: 1, estado: 'cotizada', creado: new Date() }
   const mxn = (c: number) => (c / 100).toFixed(2)
   ver(cot)
+  await userEvent.click(screen.getByRole('button', { name: 'Usar los de hoy' }))
   expect(screen.getByText(/Antes:/)).toHaveTextContent(mxn(cotizar(entrada).total))
   expect(screen.getByText(/Antes:/)).toHaveTextContent(mxn(cotizar({ ...entrada, tarifaKwhCents: 200 }).total))
 })
 
-test('al editar, el material toma el precio de hoy de su carrete; uno acabado se queda como se cotizó', () => {
+test('al editar, el material toma el precio de hoy de su carrete; uno acabado se queda como se cotizó', async () => {
   inv.lista = [
     { id: 'f1', marca: 'Sunlu', material: 'PLA', color: 'Rojo', carreteGramos: 1000, costoCents: 60000, restanteGramos: 500 },
     { id: 'f2', marca: 'eSun', material: 'PLA', color: 'Negro', carreteGramos: 1000, costoCents: 70000, restanteGramos: 0 },
   ]
   const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 100, carreteCents: 50000, carreteGramos: 1000, filamentoId: 'f1' }, { gramos: 10, carreteCents: 40000, carreteGramos: 1000, filamentoId: 'f2' }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, margenPct: 100 }
   ver({ id: 'c1', proyecto: 'Maceta', cliente: '', entrada, desglose: cotizar(entrada), piezas: 1, estado: 'cotizada', creado: new Date() })
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Filamento 1Sunlu PLA Rojo · 100 g · carrete de 1000 g a $500.00Sunlu PLA Rojo · 100 g · carrete de 1000 g a $600.00')
+  await userEvent.click(screen.getByRole('button', { name: 'Usar los de hoy' }))
   expect(screen.getAllByLabelText('$ por carrete').map((e) => (e as HTMLInputElement).value)).toEqual(['600.00', '400.00'])
   inv.lista = []
 })
@@ -263,7 +275,8 @@ test('mayoreo: se captura la placa y se guarda por pieza con el total del pedido
   expect(guardada.entrada.minutosPostproceso).toBeCloseTo(120 / 53)
 })
 
-test('editar una cotización de mayoreo muestra los valores de la placa', () => {
+test('editar una cotización de mayoreo muestra los valores de la placa', async () => {
+  figs.lista = [{ ...dragon, id: 'llavero', nombre: 'Llavero', baseCotizacionId: 'c1' }]
   const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 5, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 120 / 53, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0.5, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, margenPct: 100 }
   ver({ id: 'c1', proyecto: 'Llavero', cliente: '', entrada, desglose: cotizar(entrada), piezas: 53, mayoreo: { porPlaca: 10 }, estado: 'cotizada', creado: new Date() })
   expect(screen.getByRole('checkbox', { name: /Mayoreo/ })).toBeChecked()
@@ -271,6 +284,11 @@ test('editar una cotización de mayoreo muestra los valores de la placa', () => 
   expect(screen.getByLabelText('Post-procesado (min)')).toHaveValue('20')
   expect(screen.getByLabelText('Piezas por placa')).toHaveValue('10')
   expect(screen.getByLabelText('Total de piezas')).toHaveValue('53')
+  // nada cambió: no hay ventana al entrar ni nada que guardar
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('No has cambiado nada.')
+  figs.lista = []
 })
 
 test('una cotización de mayoreo no cambia la base de una figura existente, salvo que la marques', async () => {
@@ -292,4 +310,29 @@ test('cotizar de nuevo una cotización de mayoreo abre con la casilla y los valo
   expect(screen.getByLabelText('Gramos')).toHaveValue('50')
   expect(screen.getByLabelText('Total de piezas')).toHaveValue('50')
   cotsMock.lista = []
+})
+
+test('conservar los anteriores deja el mismo precio y guarda la tarifa con la que se cotizó', async () => {
+  const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 100, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 10, tarifaKwhCents: 150, envioCents: 0, otrosCents: 0, margenPct: 100 }
+  lote.update.mockClear()
+  ver({ id: 'c1', proyecto: 'Maceta', cliente: '', entrada, desglose: cotizar(entrada), piezas: 1, estado: 'cotizada', creado: new Date() })
+  await userEvent.click(screen.getByRole('button', { name: 'Conservar los anteriores' }))
+  expect(screen.getByTestId('total').textContent).toContain((cotizar(entrada).total / 100).toFixed(2))
+  await userEvent.selectOptions(screen.getByLabelText('Cliente (opcional)'), 'Juan')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Aceptar cambios' }))
+  expect(lote.update).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ cliente: 'Juan', desglose: cotizar(entrada), entrada: expect.objectContaining({ tarifaKwhCents: 150 }) }))
+})
+
+test('un encargo conserva su filamento anterior hasta que se cambian sus figuras', async () => {
+  const mat = (gramos: number) => [{ gramos, carreteCents: 50000, carreteGramos: 1000 }]
+  figs.lista = [{ ...dragon, materiales: mat(60), horas: 0 }, { ...dragon, id: 'maceta', nombre: 'Maceta', materiales: mat(40), horas: 0 }]
+  const entrada = { ...CONFIG_INICIAL, materiales: mat(70), disenoCents: 0, minutosPostproceso: 0, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, margenPct: 100 }
+  ver({ id: 'c1', proyecto: 'Feria', cliente: '', entrada, desglose: cotizar(entrada), piezas: 1, figuras: [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 1 }, { figuraId: 'maceta', nombre: 'Maceta', cantidad: 1 }], estado: 'cotizada', creado: new Date() })
+  await userEvent.click(screen.getByRole('button', { name: 'Conservar los anteriores' }))
+  expect(screen.getByTestId('suma-total')).toHaveTextContent('70 g')
+  await userEvent.clear(screen.getByLabelText('Dragón (pzas)'))
+  await userEvent.type(screen.getByLabelText('Dragón (pzas)'), '2')
+  expect(screen.getByTestId('suma-total')).toHaveTextContent('160 g')
+  figs.lista = []
 })

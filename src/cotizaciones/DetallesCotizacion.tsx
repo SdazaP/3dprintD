@@ -1,9 +1,7 @@
 import { nombreFilamento } from '../filamentos/tipos'
 import { useFilamentos } from '../filamentos/useFilamentos'
 import type { EntradaCotizacion } from '../lib/cotizador'
-import { formatMXN } from '../lib/money'
-
-const num = (n: number) => String(Math.round(n * 100) / 100)
+import { gruposEntrada, textoMaterial } from './cambios'
 
 // El resto de lo capturado al cotizar; filamento total, impresión, luz y margen ya están arriba, en el resumen
 export default function DetallesCotizacion({ e, porPieza }: { e: EntradaCotizacion; porPieza: boolean }) {
@@ -13,27 +11,8 @@ export default function DetallesCotizacion({ e, porPieza }: { e: EntradaCotizaci
     return f ? nombreFilamento(f) : `Filamento ${i + 1}`
   }
   const grupos: [string, [string, string][]][] = [
-    ['Filamentos', e.materiales.map((m, i) => [nombre(m.filamentoId, i), `${num(m.gramos)} g · carrete de ${num(m.carreteGramos)} g a ${formatMXN(m.carreteCents)}`])],
-    ['Trabajo', [
-      ['Diseño', formatMXN(e.disenoCents)],
-      ['Post-procesado', `${num(e.minutosPostproceso)} min`],
-      ['Empaque', `${num(e.minutosEmpaque)} min`],
-      ['Soporte al cliente', `${num(e.minutosSoporte)} min`],
-      ['Tu tarifa', `${formatMXN(e.tarifaHoraCents)}/h`],
-      ...e.extras.map((x, i): [string, string] => [`Trabajador extra ${i + 1}`, `${num(x.minutos)} min a ${formatMXN(x.tarifaHoraCents)}/h`]),
-    ]],
-    ['Impresora y gastos', [
-      ['Potencia', `${num(e.potenciaW)} W`],
-      ['Impresora', formatMXN(e.impresoraCents)],
-      ['Vida útil', `${num(e.vidaUtilHoras)} h`],
-      ['Gastos fijos', `${formatMXN(e.gastosMensualesCents)} al mes${e.horasPorMes ? ` entre ${num(e.horasPorMes)} h` : e.piezasPorMes ? ` entre ${num(e.piezasPorMes)} piezas` : ''}`],
-    ]],
-    ['Otros costos', [
-      ['Caja / empaque', formatMXN(e.empaqueCents)],
-      ['Otros', formatMXN(e.otrosCents)],
-      ['Envío (solo referencia)', formatMXN(e.envioCents)],
-      ['IVA', `${num(e.ivaPct)} %`],
-    ]],
+    ['Filamentos', e.materiales.map((m, i) => [nombre(m.filamentoId, i), textoMaterial(m)])],
+    ...gruposEntrada(e),
   ]
   return (
     <details className="group border-t border-[var(--line)] pt-2 text-sm">

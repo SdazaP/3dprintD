@@ -11,11 +11,13 @@ import { nombreFilamento } from '../filamentos/tipos'
 import { useFilamentos } from '../filamentos/useFilamentos'
 import { db } from '../firebase'
 import { saved } from '../lib/saved'
-import { cotizar, type Material, type Trabajador } from '../lib/cotizador'
+import { cotizar, type EntradaCotizacion, type Material, type Trabajador } from '../lib/cotizador'
 import { formatMXN } from '../lib/money'
 import { useNegocio } from '../negocio/context'
+import { cambiosCotizacion, materialDeHoy, parametrosDeHoy } from '../cotizaciones/cambios'
 import { editarCotizacion } from '../cotizaciones/editar'
 import type { Cotizacion } from '../cotizaciones/useCotizaciones'
+import ConfirmarCambios, { type Cambio } from '../layout/ConfirmarCambios'
 import TituloPagina from '../layout/TituloPagina'
 import SelectCatalogo from '../catalogo/SelectCatalogo'
 import { useClientes } from '../catalogo/useClientes'
@@ -26,7 +28,7 @@ import { formatHoras } from '../lib/duracion'
 import Resultado from './Resultado'
 import { aPieza, aPlaca, describirPlacas } from './mayoreo'
 
-// Con `cot` edita esa cotización: se precarga lo capturado y se recalcula con la configuración y tarifa de luz de hoy
+// Con `cot` edita esa cotización: si los precios o parámetros cambiaron desde que se cotizó, se elige usar los de hoy o conservar los anteriores
 export default function Calculadora({ cot }: { cot?: Cotizacion }) {
   const { config, tarifa } = useConfig()
   const filamentos = useFilamentos()
@@ -34,28 +36,57 @@ export default function Calculadora({ cot }: { cot?: Cotizacion }) {
   const cots = useCotizaciones()
   const [params] = useSearchParams()
   if (config === undefined || tarifa === undefined || filamentos === undefined || figuras === undefined || cots === undefined) return null
+  if (cot) return <Edicion cot={cot} filamentos={filamentos} figuras={figuras} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa} />
   // ?figura=<id>: cotizar de nuevo una figura del catálogo con los precios de hoy
-  const figura = cot ? undefined : figuras.find((x) => x.id === params.get('figura'))
+  const figura = figuras.find((x) => x.id === params.get('figura'))
   // ?desde=<id>: cotizar de nuevo otra cotización (sus materiales, tiempos y costos) con los parámetros de hoy, como cotización nueva
-  const plantilla = cot ? undefined : cots.find((x) => x.id === params.get('desde'))
-  return <Formulario key={figura?.id ?? plantilla?.id} filamentos={filamentos} figuras={figuras} figura={figura} plantilla={plantilla} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa} cot={cot} />
+  const plantilla = cots.find((x) => x.id === params.get('desde'))
+  return <Formulario key={figura?.id ?? plantilla?.id} filamentos={filamentos} figuras={figuras} figura={figura} plantilla={plantilla} config={config} kwhCents={tarifa?.kwhCents ?? TARIFA_INICIAL_CENTS} sinTarifa={!tarifa} />
+}
+
+const esEncargo = (c: Cotizacion) => !!c.figuras && c.figuras.length > 1
+const sinIndefinidos = <T extends object>(x: T) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as T
+
+function Edicion({ cot, ...p }: { cot: Cotizacion; config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[] }) {
+  // Se fija al elegir: un cambio de configuración a media edición ya no mueve los números
+  const [elegida, setElegida] = useState<{ hoy: boolean; entrada: EntradaCotizacion } | null>(null)
+  const suma = esEncargo(cot) ? sumarFiguras(p.figuras, cot.figuras!) : null // un encargo toma el filamento y las horas de sus figuras
+  const entradaHoy: EntradaCotizacion = sinIndefinidos({
+    ...cot.entrada, ...parametrosDeHoy(p.config, p.kwhCents),
+    materiales: suma ? suma.materiales : cot.entrada.materiales.map((m) => materialDeHoy(m, p.filamentos)),
+    horasImpresion: suma ? suma.horas : cot.entrada.horasImpresion,
+  })
+  const cambios = elegida ? [] : cambiosCotizacion(cot, { ...cot, entrada: entradaHoy, desglose: cotizar(entradaHoy) }, p.filamentos)
+  return (
+    <>
+      <Formulario key={elegida?.hoy ? 'hoy' : 'antes'} {...p} cot={cot} inicial={elegida?.entrada ?? cot.entrada} />
+      {cambios.length > 0 && (
+        <ConfirmarCambios
+          titulo="Estos valores cambiaron desde que cotizaste"
+          texto="Elige con cuáles quieres editarla. Nada se guarda todavía."
+          cambios={cambios}
+          despues="Hoy"
+          aceptar="Usar los de hoy"
+          cancelar="Conservar los anteriores"
+          onAceptar={() => setElegida({ hoy: true, entrada: entradaHoy })}
+          onCancelar={() => setElegida({ hoy: false, entrada: cot.entrada })}
+        />
+      )}
+    </>
+  )
 }
 
 const MATERIAL_NUEVO: Material = { gramos: 0, carreteCents: 0, carreteGramos: 1000 }
 
-function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, plantilla, cot }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[]; figura?: Figura; plantilla?: Cotizacion; cot?: Cotizacion }) {
-  const e0 = cot?.entrada
-  const f = useMemo(() => ({ ...config, tarifaKwhCents: kwhCents }), [config, kwhCents]) // parámetros del negocio: siempre los de hoy, también al editar
+function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, plantilla, cot, inicial }: { config: ConfigNegocio; kwhCents: number; sinTarifa: boolean; filamentos: Filamento[]; figuras: Figura[]; figura?: Figura; plantilla?: Cotizacion; cot?: Cotizacion; inicial?: EntradaCotizacion }) {
+  const f = useMemo(() => inicial ?? parametrosDeHoy(config, kwhCents), [inicial, config, kwhCents]) // parámetros del negocio: los de hoy, o los elegidos al editar
   const origen = cot ?? plantilla
   const m0 = origen?.mayoreo
-  const pg = e0 ?? plantilla?.entrada // valores de captura; los parámetros del negocio (f) no se copian de la plantilla
+  const pg = inicial ?? plantilla?.entrada // valores de captura; los parámetros del negocio (f) no se copian de la plantilla
   const p0 = pg && m0 && origen ? aPlaca(pg, m0.porPlaca, origen.piezas) : pg // mayoreo: se captura la placa completa
-  // Cada material elegido del inventario toma el precio y peso de hoy de ese carrete; si se acabó o se archivó, se queda como se cotizó
+  // Al editar, los precios ya vienen elegidos (de hoy o anteriores); al cotizar de nuevo siempre son los de hoy
   const [materiales, setMateriales] = useState<Material[]>(() =>
-    (p0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO]).map((m) => {
-      const c = filamentos.find((x) => x.id === m.filamentoId && x.restanteGramos > 0)
-      return c ? { ...m, carreteCents: c.costoCents, carreteGramos: c.carreteGramos } : m
-    }),
+    (p0?.materiales ?? figura?.materiales ?? [MATERIAL_NUEVO]).map((m) => (cot ? m : materialDeHoy(m, filamentos))),
   )
   const [disenoCents, setDiseno] = useState(p0?.disenoCents ?? 0)
   const [post, setPost] = useState(p0?.minutosPostproceso ?? 0)
@@ -75,16 +106,19 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   const [usoInterno, setUsoInterno] = useState(cot?.usoInterno ?? false)
   const [marcadaBase, setMarcadaBase] = useState<boolean | null>(null) // null: lo decide la app
   // Encargo con dos o más figuras del catálogo: filamento y horas salen de sumarlas, y se cotiza como una sola pieza
-  const [lineas, setLineas] = useState<LineaEncargo[]>(cot?.figuras && cot.figuras.length > 1 ? cot.figuras : [])
+  const [lineas, setLineas] = useState<LineaEncargo[]>(cot && esEncargo(cot) ? cot.figuras! : [])
+  const [lineasIniciales] = useState(lineas) // no se compara con cot.figuras: llega como objeto nuevo en cada sincronización
   const [agregar, setAgregar] = useState('')
   const encargo = !usoInterno && lineas.length > 1
   const porPlaca = mayoreo && !encargo ? Math.max(1, piezas) : 0 // 0: sin mayoreo
-  const suma = useMemo(() => sumarFiguras(figuras, lineas), [figuras, lineas])
+  // Mientras no cambien las figuras del encargo editado, valen el filamento y las horas elegidos al entrar
+  const suma = useMemo(() => (inicial && lineas === lineasIniciales ? { materiales: inicial.materiales, horas: inicial.horasImpresion } : sumarFiguras(figuras, lineas)), [figuras, lineas, inicial, lineasIniciales])
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok' | 'error'>('')
   const [error, setError] = useState('')
   const { id: negocioId } = useNegocio()
   const user = useAuth()!
   const navigate = useNavigate()
+  const [cambios, setCambios] = useState<Cambio[] | null>(null)
   const clientes = useClientes()
 
   const entrada = useMemo(() => {
@@ -123,20 +157,34 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   const setMat = (i: number, p: Partial<Material>) => setMateriales((m) => m.map((x, j) => (j === i ? { ...x, ...p } : x)))
   const setExtra = (i: number, p: Partial<Trabajador>) => setExtras((m) => m.map((x, j) => (j === i ? { ...x, ...p } : x)))
 
+  const editada = { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot, mayoreo: porPlaca ? { porPlaca } : null }
+
+  async function guardarEdicion() {
+    if (!cot) return
+    setEstado('guardando')
+    try {
+      await editarCotizacion(negocioId, cot, editada, { uid: user.uid, email: user.email }, esBase)
+      navigate(`/cotizaciones/${cot.id}`)
+    } catch (err) {
+      setError(err instanceof Error && err.message.includes('fabricó') ? err.message : 'No se pudo guardar. Intenta de nuevo.')
+      setEstado('error')
+      setCambios(null)
+    }
+  }
+
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
-    setEstado('guardando')
     setError('')
     if (cot) {
-      try {
-        await editarCotizacion(negocioId, cot, { proyecto: proyecto.trim(), cliente: usoInterno ? '' : cliente.trim(), usoInterno, entrada, desglose: d, piezas: piezasCot, figuras: figurasCot, mayoreo: porPlaca ? { porPlaca } : null }, { uid: user.uid, email: user.email }, esBase)
-        navigate(`/cotizaciones/${cot.id}`)
-      } catch (err) {
-        setError(err instanceof Error && err.message.includes('fabricó') ? err.message : 'No se pudo guardar. Intenta de nuevo.')
-        setEstado('error')
-      }
+      const c = cambiosCotizacion(cot, editada, filamentos)
+      // Pasar a ser la base de una figura cambia el precio de esa figura en el punto de venta: también se avisa
+      if (esBase && !figuras.some((x) => x.id === idFigura(proyecto) && x.baseCotizacionId === cot.id)) c.unshift({ campo: 'Cotización base', antes: 'No', despues: `Sí, de ${proyecto.trim()}` })
+      if (c.length) setCambios(c)
+      else setError('No has cambiado nada.')
+      setEstado(c.length ? '' : 'error')
       return
     }
+    setEstado('guardando')
     try {
       // Se guarda la entrada completa (con la tarifa de luz vigente) y el desglose: cambiar parámetros después no altera cotizaciones pasadas
       const batch = writeBatch(db)
@@ -155,7 +203,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   return (
     <div className="pb-10">
     {cot ? (
-      <TituloPagina titulo="Editar cotización" subtitulo={`${cot.proyecto}: se recalcula con tu configuración y tarifa de luz de hoy.`} />
+      <TituloPagina titulo="Editar cotización" subtitulo={`${cot.proyecto}: verás los cambios antes de guardarlos.`} />
     ) : (
       <TituloPagina titulo="Calculadora" subtitulo="Cuánto cobrar por una pieza: material, tiempo, luz, desgaste y tu margen." />
     )}
@@ -299,7 +347,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
     <div id="resultado" className="flex scroll-mt-3 flex-col gap-4 lg:sticky lg:top-4">
       <Resultado d={d} e={entrada} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezasCot} porPlaca={porPlaca} />
       {cot && cot.desglose.total !== d.total && (
-        <p role="status" className="rounded-2xl bg-white px-5 py-3 text-sm">Antes: <span className="tabular-nums">{formatMXN(cot.desglose.total)}</span> por pieza; con los parámetros de hoy: <strong className="tabular-nums">{formatMXN(d.total)}</strong>.</p>
+        <p role="status" className="rounded-2xl bg-white px-5 py-3 text-sm">Antes: <span className="tabular-nums">{formatMXN(cot.desglose.total)}</span> por pieza; ahora: <strong className="tabular-nums">{formatMXN(d.total)}</strong>.</p>
       )}
 
       <form onSubmit={guardar} className="flex flex-col gap-3 rounded-3xl bg-white p-5">
@@ -326,6 +374,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
       </form>
     </div>
     </div>
+    {cambios && <ConfirmarCambios titulo="¿Guardar estos cambios?" texto={`La versión anterior queda en el registro de auditoría.${piezasCot > 1 ? ' Gramos, minutos y costos son por pieza.' : ''}`} cambios={cambios} aceptar="Aceptar cambios" cancelar="Seguir editando" ocupado={estado === 'guardando'} onAceptar={guardarEdicion} onCancelar={() => setCambios(null)} />}
     </div>
   )
 }
