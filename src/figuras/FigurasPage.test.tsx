@@ -40,3 +40,14 @@ test('las cotizaciones de antes se revisan y se convierten en figuras', async ()
   await userEvent.click(screen.getByRole('button', { name: 'Crear figuras' }))
   expect(convertir).toHaveBeenCalledWith('n1', expect.objectContaining({ piezas: [{ id: 'p1', figuraId: 'dragon', cantidad: 2 }] }), { uid: 'u1', email: 'a@b.mx' })
 })
+
+test('sin existencias pero apartada: dice para quién y abre su detalle', () => {
+  figs.lista = [{ id: 'funda', nombre: 'Funda', ...base }]
+  datos.cots = [{ id: 'c9', proyecto: 'Funda', cliente: 'Ernesto Daza', apartadas: { funda: 1 } }]
+  render(<MemoryRouter><FigurasPage /></MemoryRouter>)
+  const funda = screen.getByRole('link', { name: /Funda/ })
+  expect(funda).toHaveTextContent('1 apartada para Ernesto Daza')
+  expect(funda).not.toHaveTextContent('Sin disponibilidad')
+  expect(funda).toHaveAttribute('href', '/figuras/funda')
+  datos.cots = []
+})

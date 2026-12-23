@@ -16,6 +16,7 @@ const gramos = (f: Figura) => f.materiales.reduce((s, m) => s + m.gramos, 0)
 // Catálogo de lo que se sabe fabricar. Tocar una figura la cotiza de nuevo con los precios de hoy.
 export default function FigurasPage() {
   const lista = useFiguras()
+  const cots = useCotizaciones()
   if (!lista) return null
   return (
     <>
@@ -27,15 +28,20 @@ export default function FigurasPage() {
       <ul className="flex flex-col">
         {lista.map((f) => {
           const n = f.existencias ?? 0
+          const apartadas = (cots ?? []).filter((c) => (c.apartadas?.[f.id] ?? 0) > 0)
+          const nApartadas = apartadas.reduce((s, c) => s + c.apartadas![f.id], 0)
           return (
             <li key={f.id}>
-              <Link to={n > 0 ? `/figuras/${encodeURIComponent(f.id)}` : `/calculadora?figura=${encodeURIComponent(f.id)}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm">
+              <Link to={n > 0 || nApartadas > 0 ? `/figuras/${encodeURIComponent(f.id)}` : `/calculadora?figura=${encodeURIComponent(f.id)}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{f.nombre}</span>
                   <span className="text-zinc-600">{[`${gramos(f)} g`, formatHoras(f.horas), `${formatMXN(f.precioUnitCents)} c/u`].join(' · ')}</span>
+                  {nApartadas > 0 && <span className="block text-zinc-600">{nApartadas} apartada{nApartadas === 1 ? '' : 's'} para {[...new Set(apartadas.map((c) => c.cliente || c.proyecto))].join(', ')}</span>}
                 </span>
                 {n > 0 ? (
                   <span className="pill bg-green-100 !text-xs !font-medium text-green-900">{n} disponible{n === 1 ? '' : 's'}</span>
+                ) : nApartadas > 0 ? (
+                  <span className="pill bg-amber-100 !text-xs !font-medium text-amber-900">Apartada{nApartadas === 1 ? '' : 's'}</span>
                 ) : (
                   <span className="flex items-center gap-1 text-right">
                     <span className={`pill !text-xs !font-medium ${n < 0 ? 'bg-red-100 text-red-800' : 'bg-zinc-100 text-zinc-800'}`}>{n < 0 ? `${n} (revisar)` : 'Sin disponibilidad'}</span>
