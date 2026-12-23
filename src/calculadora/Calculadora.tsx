@@ -291,7 +291,7 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
 
     </div>
     <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-      <Resultado d={d} e={entrada} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezasCot} />
+      <Resultado d={d} e={entrada} margenPct={margenPct} ivaPct={f.ivaPct} piezas={piezasCot} porPlaca={porPlaca} />
       {cot && cot.desglose.total !== d.total && (
         <p role="status" className="rounded-2xl bg-white px-5 py-3 text-sm">Antes: <span className="tabular-nums">{formatMXN(cot.desglose.total)}</span> por pieza; con los parámetros de hoy: <strong className="tabular-nums">{formatMXN(d.total)}</strong>.</p>
       )}
