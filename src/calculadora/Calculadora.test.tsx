@@ -272,3 +272,24 @@ test('editar una cotización de mayoreo muestra los valores de la placa', () => 
   expect(screen.getByLabelText('Piezas por placa')).toHaveValue('10')
   expect(screen.getByLabelText('Total de piezas')).toHaveValue('53')
 })
+
+test('una cotización de mayoreo no cambia la base de una figura existente, salvo que la marques', async () => {
+  figs.lista = [dragon]
+  lote.set.mockClear()
+  ver(undefined, '/calculadora?figura=dragon')
+  await userEvent.click(screen.getByRole('checkbox', { name: /Mayoreo/ }))
+  expect(screen.getByRole('checkbox', { name: /Usar como cotización base/ })).not.toBeChecked()
+  await userEvent.click(screen.getAllByRole('button', { name: 'Guardar cotización' })[0])
+  expect(lote.set).toHaveBeenCalledTimes(1) // solo la cotización
+  figs.lista = []
+})
+
+test('cotizar de nuevo una cotización de mayoreo abre con la casilla y los valores de la placa', () => {
+  const entrada = { ...CONFIG_INICIAL, materiales: [{ gramos: 5, carreteCents: 50000, carreteGramos: 1000 }], disenoCents: 0, minutosPostproceso: 2, minutosEmpaque: 0, minutosSoporte: 0, extras: [], horasImpresion: 0.5, tarifaKwhCents: 200, envioCents: 0, otrosCents: 0, margenPct: 100 }
+  cotsMock.lista = [{ id: 'c9', proyecto: 'Llavero', cliente: '', entrada, desglose: cotizar(entrada), piezas: 50, mayoreo: { porPlaca: 10 }, estado: 'fabricada', creado: new Date() }]
+  ver(undefined, '/calculadora?desde=c9')
+  expect(screen.getByRole('checkbox', { name: /Mayoreo/ })).toBeChecked()
+  expect(screen.getByLabelText('Gramos')).toHaveValue('50')
+  expect(screen.getByLabelText('Total de piezas')).toHaveValue('50')
+  cotsMock.lista = []
+})

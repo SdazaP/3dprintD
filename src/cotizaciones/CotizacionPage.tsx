@@ -10,6 +10,7 @@ import { fabricar } from '../piezas/fabricar'
 import { usePiezas } from '../piezas/usePiezas'
 import EncabezadoDetalle from '../layout/EncabezadoDetalle'
 import { formatHoras } from '../lib/duracion'
+import { contarPlacas, describirPlacas } from '../calculadora/mayoreo'
 import { formatMXN } from '../lib/money'
 import { useNegocio } from '../negocio/context'
 import { liberarApartadas } from './liberarApartadas'
@@ -47,6 +48,9 @@ export default function CotizacionPage() {
   const datos = [c.cliente, c.creado.toLocaleDateString('es-MX'), `${c.piezas} pieza${c.piezas === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
   const e = c.entrada
   const gramos = e.materiales.reduce((t, m) => t + m.gramos, 0)
+  const porPlaca = c.mayoreo?.porPlaca ?? 0
+  const g = (n: number) => `${Math.round(n * 100) / 100} g`
+  const minPlaca = porPlaca ? ((e.minutosPostproceso + e.minutosEmpaque + e.minutosSoporte) * c.piezas) / contarPlacas(porPlaca, c.piezas) : 0
   const fabricaciones = piezas.filter((p) => p.cotizacionId === c.id).sort((a, b) => b.creado.getTime() - a.creado.getTime())
   const apartadas = (c.figuras ?? []).map((f) => ({ ...f, n: c.apartadas?.[f.figuraId] ?? 0 })).filter((f) => f.n > 0)
   // Con figuras se puede fabricar las veces que haga falta; las de antes del catálogo se fabrican una vez y se venden como lote
@@ -137,8 +141,10 @@ export default function CotizacionPage() {
           <section className="flex flex-col gap-2 rounded-3xl bg-white p-5">
             <h3 className="text-lg font-semibold">Con qué se cotizó</h3>
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-zinc-600">Filamento</dt><dd className="text-right font-medium">{gramos} g{e.materiales.length > 1 ? ` · ${e.materiales.length} colores` : ''}</dd>
-              <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{formatHoras(e.horasImpresion)}</dd>
+              {porPlaca > 0 && <><dt className="text-zinc-600">Mayoreo</dt><dd className="text-right font-medium">{describirPlacas(porPlaca, c.piezas)}</dd></>}
+              <dt className="text-zinc-600">Filamento</dt><dd className="text-right font-medium">{g(gramos)}{porPlaca ? ` por pieza · ${g(gramos * porPlaca)} por placa` : ''}{e.materiales.length > 1 ? ` · ${e.materiales.length} colores` : ''}</dd>
+              <dt className="text-zinc-600">Impresión</dt><dd className="text-right font-medium">{formatHoras(e.horasImpresion)}{porPlaca ? ` por pieza · ${formatHoras(e.horasImpresion * porPlaca)} por placa` : ''}</dd>
+              {porPlaca > 0 && minPlaca > 0 && <><dt className="text-zinc-600">Trabajo</dt><dd className="text-right font-medium">{Math.round(minPlaca)} min por placa</dd></>}
               <dt className="text-zinc-600">Luz</dt><dd className="text-right font-medium">{formatMXN(e.tarifaKwhCents)}/kWh</dd>
               <dt className="text-zinc-600">Margen</dt><dd className="text-right font-medium">{e.margenPct} %</dd>
             </dl>

@@ -114,10 +114,10 @@ function Formulario({ config, kwhCents, sinTarifa, filamentos, figuras, figura, 
   }, [materiales, disenoCents, post, empaqueMin, soporte, extras, horas, envioCents, otrosCents, empaqueCents, margenPct, f, encargo, suma, porPlaca, total])
   const d = useMemo(() => cotizar(entrada), [entrada])
   const existente = proyecto.trim() ? figuras.find((x) => x.id === idFigura(proyecto)) : undefined
-  // Una figura nueva siempre toma esta cotización como base; una existente, si no es encargo de cliente o si ya era su base
+  // Una figura nueva siempre toma esta cotización como base; una existente, si no es de cliente ni de mayoreo (su precio es de volumen) o si ya era su base
   const piezasCot = encargo ? 1 : porPlaca ? Math.max(1, total) : Math.max(1, piezas)
   // Un encargo no cambia la base de ninguna de sus figuras
-  const esBase = !encargo && !usoInterno && !!proyecto.trim() && (!existente || (marcadaBase ?? (existente.baseCotizacionId === cot?.id || !cliente.trim())))
+  const esBase = !encargo && !usoInterno && !!proyecto.trim() && (!existente || (marcadaBase ?? (existente.baseCotizacionId === cot?.id || (!porPlaca && !cliente.trim()))))
   const figurasCot = usoInterno ? [] : encargo ? lineas : [{ figuraId: idFigura(proyecto), nombre: proyecto.trim(), cantidad: piezasCot }]
 
   const setMat = (i: number, p: Partial<Material>) => setMateriales((m) => m.map((x, j) => (j === i ? { ...x, ...p } : x)))
