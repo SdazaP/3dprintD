@@ -16,6 +16,7 @@ import { useNegocio } from '../negocio/context'
 import { liberarApartadas } from './liberarApartadas'
 import LiberarForm from './LiberarForm'
 import { useCotizaciones } from './useCotizaciones'
+import { useFiguras } from '../figuras/figuras'
 
 export default function CotizacionPage() {
   const { cotizacionId } = useParams()
@@ -25,6 +26,7 @@ export default function CotizacionPage() {
   const navigate = useNavigate()
   const filamentos = useFilamentos()
   const piezas = usePiezas()
+  const figuras = useFiguras()
   const [fabricando, setFabricando] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [liberando, setLiberando] = useState(false)
@@ -45,6 +47,7 @@ export default function CotizacionPage() {
     }
   }
 
+  const base = figuras?.find((f) => f.baseCotizacionId === c.id)
   const datos = [c.cliente, c.creado.toLocaleDateString('es-MX'), `${c.piezas} pieza${c.piezas === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
   const e = c.entrada
   const gramos = e.materiales.reduce((t, m) => t + m.gramos, 0)
@@ -64,7 +67,7 @@ export default function CotizacionPage() {
         volverTexto="Cotizaciones"
         titulo={c.proyecto}
         datos={datos}
-        estado={<>{c.usoInterno && <span className="pill bg-zinc-100 text-zinc-800">Uso interno</span>}{c.estado === 'fabricada' ? <span className="pill bg-green-100 text-green-900">Fabricada</span> : <span className="pill bg-amber-100 text-amber-900">Por fabricar</span>}</>}
+        estado={<>{base && <span className="pill bg-sky-100 text-sky-900">Base</span>}{c.usoInterno && <span className="pill bg-zinc-100 text-zinc-800">Uso interno</span>}{c.estado === 'fabricada' ? <span className="pill bg-green-100 text-green-900">Fabricada</span> : <span className="pill bg-amber-100 text-amber-900">Por fabricar</span>}</>}
       >
         {c.estado === 'cotizada' && <Link to={`/cotizaciones/${c.id}/editar`} className="grid min-h-12 place-items-center rounded-xl border border-zinc-300 px-5 text-sm">Editar</Link>}
         <Link to={`/calculadora?desde=${c.id}`} className="grid min-h-12 place-items-center rounded-xl border border-zinc-300 px-5 text-sm">Cotizar de nuevo</Link>
@@ -74,6 +77,7 @@ export default function CotizacionPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
         <Resultado d={c.desglose} e={e} margenPct={e.margenPct} ivaPct={e.ivaPct} piezas={c.piezas} porPlaca={c.mayoreo?.porPlaca} />
         <div className="flex flex-col gap-4 print:hidden">
+          {base && <p className="rounded-3xl bg-white p-5 text-sm">Cotización base de la figura <Link to={`/figuras/${base.id}`} className="font-medium underline">{base.nombre}</Link>: su costo y precio por unidad se usan en existencias y en el punto de venta.</p>}
           {fabricando ? (
             <FabricarForm
               cot={c}

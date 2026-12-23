@@ -11,6 +11,7 @@ vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('./useCotizaciones', () => ({ useCotizaciones: () => [{ id: 'c1', proyecto: 'Llavero', cliente: '', entrada, desglose: cotizar(entrada), piezas: 53, mayoreo: { porPlaca: 10 }, estado: 'cotizada', creado: new Date() }] }))
 vi.mock('../filamentos/useFilamentos', () => ({ useFilamentos: () => [] }))
 vi.mock('../piezas/usePiezas', () => ({ usePiezas: () => [] }))
+vi.mock('../figuras/figuras', () => ({ useFiguras: () => [{ id: 'llavero', nombre: 'Llavero', baseCotizacionId: 'c1' }] }))
 const { default: CotizacionPage } = await import('./CotizacionPage')
 
 test('el detalle de una cotización de mayoreo muestra las placas y los valores por placa', () => {
@@ -27,4 +28,7 @@ test('el detalle de una cotización de mayoreo muestra las placas y los valores 
   expect(screen.getByText('5 g por pieza · 50 g por placa')).toBeInTheDocument()
   expect(screen.getByText('30 min por pieza · 5 h por placa')).toBeInTheDocument()
   expect(screen.getByText('20 min por placa')).toBeInTheDocument()
+  // es la base de su figura
+  expect(screen.getByText('Base')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Llavero' })).toHaveAttribute('href', '/figuras/llavero')
 })
