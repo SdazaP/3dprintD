@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/context'
 import SelectCatalogo from '../catalogo/SelectCatalogo'
 import { useClientes } from '../catalogo/useClientes'
@@ -10,38 +10,73 @@ import Ficha from '../figuras/Ficha'
 import { useFiguras, type Figura } from '../figuras/figuras'
 import { formatHoras } from '../lib/duracion'
 import { limpiar } from '../lib/texto'
+import ConfirmarCambios, { type Cambio } from '../layout/ConfirmarCambios'
 import TituloPagina from '../layout/TituloPagina'
 import { formatMXN, toCents } from '../lib/money'
 import { useNegocio } from '../negocio/context'
 import { calcularVenta } from '../piezas/tipos'
-import { armarVenta, lineaDeExistencias, lineasApartadas, registrarVenta, sumaTicket, type LineaTicket } from './armarVenta'
+import { useVentas, type Venta } from '../piezas/useVentas'
+import { armarVenta, cambiosVenta, editarVentaFiguras, lineaDeExistencias, lineasApartadas, registrarVenta, sumaTicket, ticketDeVenta, type LineaTicket } from './armarVenta'
+import HistorialVentas from './HistorialVentas'
 
 
 export default function PuntoDeVentaPage() {
   const figuras = useFiguras()
   const cots = useCotizaciones()
   const { config } = useConfig()
-  const [params] = useSearchParams()
-  if (!figuras || !cots || !config) return null
+  const ventas = useVentas()
+  const [params, setParams] = useSearchParams()
+  if (!figuras || !cots || !config || !ventas) return null
+
+  // ?editar=<id>: corregir una venta ya registrada con el mismo ticket
+  const idEditar = params.get('editar')
+  if (idEditar) {
+    const venta = ventas.find((v) => v.id === idEditar && v.lineas)
+    if (!venta) return <p className="text-sm">No se encontró la venta; puede que se haya anulado. <Link to="/venta?vista=historial" className="underline">Ir al historial</Link></p>
+    const t = ticketDeVenta(venta, figuras, cots)
+    return (
+      <div className="pb-10">
+        <TituloPagina titulo="Editar venta" subtitulo="Corrige lo que haga falta. Verás los cambios antes de guardarlos." />
+        <Ticket key={venta.id} figuras={t.figuras} cots={t.cots} ivaPct={venta.ivaPct ?? config.ivaPct} iniciales={t.lineas} editar={venta} />
+      </div>
+    )
+  }
+
+  const historial = params.get('vista') === 'historial'
+  // Conserva los demás parámetros para que el ticket no se reinicie
+  const ver = (v: 'vender' | 'historial') => setParams((p) => { if (v === 'historial') p.set('vista', v); else p.delete('vista'); return p }, { replace: true })
   // ?cotizacion=<id>: "Vender lo apartado" llega con el ticket lleno
   const desde = cots.find((c) => c.id === params.get('cotizacion'))
-  return <Ticket key={desde?.id} figuras={figuras} cots={cots} ivaPct={config.ivaPct} desde={desde} />
+  return (
+    <div className="pb-10">
+      <TituloPagina titulo="Punto de venta" subtitulo={historial ? 'Todas tus ventas, de la más reciente a la más antigua.' : 'Toca una figura para agregarla al ticket; tócala otra vez para sumar una más.'} />
+      <div className="mb-5 flex gap-2">
+        <button type="button" className="chip" aria-pressed={!historial} onClick={() => ver('vender')}>Vender</button>
+        <button type="button" className="chip" aria-pressed={historial} onClick={() => ver('historial')}>Historial <span className="cuenta">{ventas.length}</span></button>
+      </div>
+      {historial && <HistorialVentas ventas={ventas} />}
+      {/* Oculto y no desmontado: el ticket a medias sigue ahí al volver */}
+      <div hidden={historial}><Ticket key={desde?.id} figuras={figuras} cots={cots} ivaPct={config.ivaPct} iniciales={desde ? lineasApartadas(desde) : []} clienteInicial={desde?.cliente} /></div>
+    </div>
+  )
 }
 
-function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cotizacion[]; ivaPct: number; desde?: Cotizacion }) {
+function Ticket({ figuras, cots, ivaPct, iniciales, clienteInicial, editar }: { figuras: Figura[]; cots: Cotizacion[]; ivaPct: number; iniciales: LineaTicket[]; clienteInicial?: string; editar?: Venta }) {
   const { id: negocioId } = useNegocio()
   const user = useAuth()!
   const clientes = useClientes()
-  const [lineas, setLineas] = useState<LineaTicket[]>(() => (desde ? lineasApartadas(desde) : []))
-  const [cliente, setCliente] = useState(desde?.cliente ?? '')
+  const [lineas, setLineas] = useState(iniciales)
+  const [cliente, setCliente] = useState(editar?.cliente ?? clienteInicial ?? '')
   const [buscar, setBuscar] = useState('')
-  const [vista, setVista] = useState<'existencia' | 'apartadas'>(desde ? 'apartadas' : 'existencia')
-  const [fecha, setFecha] = useState(() => new Date().toLocaleDateString('en-CA')) // AAAA-MM-DD en hora local
-  const [incluyeIva, setIncluyeIva] = useState(true)
-  const [cobradoTexto, setCobradoTexto] = useState<string | null>(null) // null: lo cobrado sigue a la suma del ticket
+  const [vista, setVista] = useState<'existencia' | 'apartadas'>(iniciales.some((l) => l.cotizacionId) ? 'apartadas' : 'existencia')
+  const [fecha, setFecha] = useState(() => editar?.fecha ?? new Date().toLocaleDateString('en-CA')) // AAAA-MM-DD en hora local
+  const [incluyeIva, setIncluyeIva] = useState(editar?.incluyeIva ?? true)
+  const [cobradoTexto, setCobradoTexto] = useState<string | null>(editar && editar.cobradoCents !== sumaTicket(iniciales) ? (editar.cobradoCents / 100).toFixed(2) : null) // null: lo cobrado sigue a la suma del ticket
   const [error, setError] = useState('')
   const [estado, setEstado] = useState<'' | 'guardando' | 'ok'>('')
   const [ultima, setUltima] = useState('')
+  const [cambios, setCambios] = useState<Cambio[] | null>(null)
+  const navigate = useNavigate()
 
   const suma = sumaTicket(lineas)
   const cobrado = cobradoTexto === null ? suma : (toCents(cobradoTexto) ?? 0)
@@ -68,12 +103,33 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
   }
   const setLinea = (clave: string, p: Partial<LineaTicket>) => setLineas((x) => x.map((l) => (l.clave === clave ? { ...l, ...p } : l)))
 
+  const datosVenta = { cobradoCents: cobrado, incluyeIva, ivaPct, fecha, cliente }
+
+  async function guardarEdicion() {
+    if (!editar) return
+    setError('')
+    setEstado('guardando')
+    try {
+      await editarVentaFiguras(negocioId, editar, lineas, datosVenta, { uid: user.uid, email: user.email })
+      navigate(`/ventas/${editar.id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar la venta.')
+      setEstado('')
+      setCambios(null)
+    }
+  }
+
   async function enviar(e: React.FormEvent) {
     e.preventDefault()
     setError('')
-    const datosVenta = { cobradoCents: cobrado, incluyeIva, ivaPct, fecha, cliente }
     try {
-      armarVenta(lineas, datosVenta) // valida antes de mostrar "guardando"
+      const venta = armarVenta(lineas, datosVenta) // valida antes de mostrar "guardando"
+      if (editar) {
+        const c = cambiosVenta(editar, venta)
+        if (c.length === 0) throw new Error('No has cambiado nada.')
+        setCambios(c)
+        return
+      }
       setEstado('guardando')
       setUltima((await registrarVenta(negocioId, lineas, datosVenta, user.uid)) ?? '')
       setLineas([])
@@ -87,8 +143,7 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
 
   const tarjeta = 'flex flex-col text-left transition-transform active:scale-[0.98] disabled:opacity-50'
   return (
-    <div className="pb-10">
-      <TituloPagina titulo="Punto de venta" subtitulo="Toca una figura para agregarla al ticket; tócala otra vez para sumar una más." />
+    <>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -147,7 +202,7 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
           {lineas.length > 0 && (
             <a href="#ticket" className="barra-celular">
               <span className="text-sm">Ticket · {unidades} figura{unidades === 1 ? '' : 's'}</span>
-              <span className="flex items-center gap-3"><strong className="text-lg tabular-nums">{formatMXN(cobrado)}</strong><span className="rounded-full bg-[var(--brand)] px-3 py-1 text-sm font-bold text-[var(--on-brand)]">Cobrar</span></span>
+              <span className="flex items-center gap-3"><strong className="text-lg tabular-nums">{formatMXN(cobrado)}</strong><span className="rounded-full bg-[var(--brand)] px-3 py-1 text-sm font-bold text-[var(--on-brand)]">{editar ? 'Revisar' : 'Cobrar'}</span></span>
             </a>
           )}
         </div>
@@ -182,7 +237,7 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
             <p className="text-5xl font-extrabold tracking-tight tabular-nums" data-testid="total-ticket">{formatMXN(cobrado)}</p>
             {lineas.length > 0 && <p className="mt-1 text-sm text-zinc-600">Ganancia <strong className="text-[var(--green)]" data-testid="ganancia-ticket">{formatMXN(previa.gananciaRealCents)}</strong> · neto {formatMXN(previa.netoCents)} − costo {formatMXN(costo)}</p>}
           </div>
-          <details className="rounded-2xl bg-[var(--raised)] px-4 py-3 text-sm">
+          <details open={!!editar} className="rounded-2xl bg-[var(--raised)] px-4 py-3 text-sm">
             <summary className="cursor-pointer font-semibold">Ajustar cobro, fecha o IVA</summary>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
@@ -195,9 +250,11 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
           </details>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {estado === 'ok' && <p role="status" className="text-sm text-green-800">Venta registrada.{ultima && <> <Link to={`/ventas/${ultima}`} className="underline">Ver la venta</Link></>}</p>}
-          <button disabled={estado === 'guardando' || lineas.length === 0} className="min-h-14 rounded-xl bg-primary px-4 text-lg disabled:opacity-50">Registrar venta</button>
+          <button disabled={estado === 'guardando' || lineas.length === 0} className="min-h-14 rounded-xl bg-primary px-4 text-lg disabled:opacity-50">{editar ? 'Guardar cambios' : 'Registrar venta'}</button>
+          {editar && <Link to={`/ventas/${editar.id}`} className="grid min-h-11 place-items-center rounded-xl border border-zinc-300 text-sm">Cancelar</Link>}
         </form>
       </div>
-    </div>
+      {cambios && <ConfirmarCambios titulo="¿Guardar estos cambios en la venta?" texto="La versión anterior queda en el registro de auditoría." cambios={cambios} aceptar="Aceptar cambios" cancelar="Seguir editando" ocupado={estado === 'guardando'} onAceptar={guardarEdicion} onCancelar={() => setCambios(null)} />}
+    </>
   )
 }

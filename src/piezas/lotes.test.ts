@@ -12,7 +12,7 @@ vi.mock('firebase/firestore', () => ({
   writeBatch: vi.fn(() => batch),
 }))
 const { fabricar } = await import('./fabricar')
-const { vender } = await import('./vender')
+const { editarVentaLote, vender } = await import('./vender')
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -79,4 +79,14 @@ test('vender: rechaza una pieza ya vendida y funciona sin conexión', async () =
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   batch.commit.mockReturnValue(new Promise(() => {}))
   await expect(vender('n1', pieza, venta, 'u1')).resolves.toBeUndefined()
+})
+
+test('editar una venta por lote corrige la venta y la pieza, y guarda la versión anterior', async () => {
+  batch.commit.mockResolvedValue(undefined)
+  const pieza = { id: 'p1', costoRealCents: 7443 } as Pieza
+  const venta = { id: 'v1', proyecto: 'Dragón', fecha: '2026-12-21', cobradoCents: 17269, netoCents: 14887, gananciaRealCents: 7444, costoRealCents: 7443, creado: new Date() }
+  await editarVentaLote('n1', pieza, venta, { cobradoCents: 11600, incluyeIva: true, ivaPct: 16, fecha: '2026-12-20', cliente: '' }, { uid: 'u1', email: null })
+  expect(batch.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'v1' }), expect.objectContaining({ cobradoCents: 11600, netoCents: 10000, gananciaRealCents: 2557, fecha: '2026-12-20' }))
+  expect(batch.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }), { netoCents: 10000, gananciaRealCents: 2557 })
+  expect(batch.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accion: 'editar', antes: expect.objectContaining({ cobradoCents: 17269 }) }))
 })

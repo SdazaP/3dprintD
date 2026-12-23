@@ -10,6 +10,7 @@ const vender = vi.fn().mockResolvedValue(undefined)
 vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('../catalogo/useClientes', () => ({ useClientes: () => [{ id: 'ana', nombre: 'Ana' }, { id: 'juan', nombre: 'Juan' }] }))
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(), onSnapshot: vi.fn(() => () => {}) }))
+vi.mock('./useVentas', () => ({ useVentas: () => [] }))
 vi.mock('./vender', () => ({ vender: (...a: unknown[]) => vender(...a) }))
 vi.mock('../filamentos/useFilamentos', () => ({
   useFilamentos: (conArchivados: boolean) => (conArchivados ? [{ id: 'f1', marca: 'Sunlu', material: 'PLA', color: 'Rojo' }, { id: 'f2', marca: 'eSun', material: 'PETG', color: 'Negro', eliminado: true }] : []),

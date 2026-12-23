@@ -1,8 +1,10 @@
-import { collection, doc, increment, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { collection, doc, increment, serverTimestamp, writeBatch, type WriteBatch } from 'firebase/firestore'
 import { armarArchivado, type Actor } from '../auditoria/archivar'
 import type { Cotizacion } from '../cotizaciones/useCotizaciones'
 import { db } from '../firebase'
 import type { Figura } from '../figuras/figuras'
+import type { Cambio } from '../layout/ConfirmarCambios'
+import { formatMXN } from '../lib/money'
 import { saved } from '../lib/saved'
 import { unidadesCotizadas } from '../piezas/armarPieza'
 import { calcularVenta } from '../piezas/tipos'
@@ -68,6 +70,26 @@ export function armarVenta(lineas: LineaTicket[], v: DatosTicket) {
   }
 }
 
+type Movimiento = Pick<LineaVendida, 'figuraId' | 'cotizacionId' | 'cantidad'>
+
+// Suma o resta unidades donde corresponde: existencias de la figura, o lo apartado en su cotización. Lo que queda en cero no se escribe.
+function moverInventario(batch: WriteBatch, negocioId: string, movs: Movimiento[]) {
+  const base = ['negocios', negocioId] as const
+  const suma = new Map<string, Movimiento>()
+  for (const m of movs) {
+    const k = `${m.cotizacionId ?? ''}/${m.figuraId}`
+    suma.set(k, { ...m, cantidad: (suma.get(k)?.cantidad ?? 0) + m.cantidad })
+  }
+  const porCot = new Map<string, Record<string, unknown>>()
+  for (const { figuraId, cotizacionId, cantidad } of suma.values()) {
+    if (!cantidad) continue
+    if (cotizacionId) porCot.set(cotizacionId, { ...porCot.get(cotizacionId), [`apartadas.${figuraId}`]: increment(cantidad) })
+    else batch.set(doc(db, ...base, 'figuras', figuraId), { existencias: increment(cantidad) }, { merge: true })
+  }
+  for (const [id, cambios] of porCot) batch.update(doc(db, ...base, 'cotizaciones', id), cambios)
+}
+const salen = (lineas: Movimiento[]) => lineas.map((l) => ({ ...l, cantidad: -l.cantidad }))
+
 // Un lote: la venta y la baja de existencias o de lo apartado, con increment() para que sumen bien dos dispositivos.
 // shortcut: sin transacción, dos socios que vendan la última unidad sin conexión dejan la existencia en -1; el catálogo la marca para revisarla.
 export async function registrarVenta(negocioId: string, lineas: LineaTicket[], v: DatosTicket, uid: string) {
@@ -76,12 +98,7 @@ export async function registrarVenta(negocioId: string, lineas: LineaTicket[], v
   const batch = writeBatch(db)
   const ref = doc(collection(db, ...base, 'ventas'))
   batch.set(ref, { ...venta, uid, creado: serverTimestamp() })
-  const porCot = new Map<string, Record<string, unknown>>()
-  for (const l of lineas) {
-    if (l.cotizacionId) porCot.set(l.cotizacionId, { ...porCot.get(l.cotizacionId), [`apartadas.${l.figuraId}`]: increment(-l.cantidad) })
-    else batch.set(doc(db, ...base, 'figuras', l.figuraId), { existencias: increment(-l.cantidad) }, { merge: true })
-  }
-  for (const [id, cambios] of porCot) batch.update(doc(db, ...base, 'cotizaciones', id), cambios)
+  moverInventario(batch, negocioId, salen(lineas))
   await saved(batch.commit())
   return ref.id
 }
@@ -93,12 +110,47 @@ export async function anularVentaFiguras(negocioId: string, venta: { id: string;
   const base = ['negocios', negocioId] as const
   const batch = writeBatch(db)
   batch.update(doc(db, ...base, 'ventas', id), { ...patch, eliminadoEn: serverTimestamp() })
-  const porCot = new Map<string, Record<string, unknown>>()
-  for (const l of venta.lineas ?? []) {
-    if (l.cotizacionId) porCot.set(l.cotizacionId, { ...porCot.get(l.cotizacionId), [`apartadas.${l.figuraId}`]: increment(l.cantidad) })
-    else batch.set(doc(db, ...base, 'figuras', l.figuraId), { existencias: increment(l.cantidad) }, { merge: true })
-  }
-  for (const [cid, cambios] of porCot) batch.update(doc(db, ...base, 'cotizaciones', cid), cambios)
+  moverInventario(batch, negocioId, venta.lineas ?? [])
   batch.set(doc(collection(db, ...base, 'auditoria')), { ...auditoria, accion: 'anular_venta', fecha: serverTimestamp() })
+  await saved(batch.commit())
+}
+
+// Para editar: las figuras y cotizaciones como estarían sin esta venta, y su ticket. Así lo disponible incluye lo que ya se había vendido en ella.
+export function ticketDeVenta(venta: Venta, figuras: Figura[], cots: Cotizacion[]) {
+  const vendidas = venta.lineas ?? []
+  const n = (figuraId: string, cotizacionId?: string) => vendidas.filter((l) => l.figuraId === figuraId && l.cotizacionId === cotizacionId).reduce((s, l) => s + l.cantidad, 0)
+  const figurasAntes = figuras.map((f) => ({ ...f, existencias: (f.existencias ?? 0) + n(f.id) }))
+  const cotsAntes = cots.map((c) => ({ ...c, apartadas: Object.fromEntries([...new Set([...Object.keys(c.apartadas ?? {}), ...vendidas.filter((l) => l.cotizacionId === c.id).map((l) => l.figuraId)])].map((f) => [f, (c.apartadas?.[f] ?? 0) + n(f, c.id)])) }))
+  const lineas = vendidas.map((l): LineaTicket => {
+    const hay = l.cotizacionId ? cotsAntes.find((c) => c.id === l.cotizacionId)?.apartadas[l.figuraId] : figurasAntes.find((f) => f.id === l.figuraId)?.existencias
+    return { ...l, clave: l.cotizacionId ? `${l.cotizacionId}:${l.figuraId}` : l.figuraId, disponible: Math.max(l.cantidad, hay ?? 0) }
+  })
+  return { figuras: figurasAntes, cots: cotsAntes, lineas }
+}
+
+type DatosComparables = Pick<Venta, 'proyecto' | 'cliente' | 'fecha' | 'cobradoCents' | 'incluyeIva' | 'gananciaRealCents' | 'lineas'>
+
+// Qué cambia entre la venta guardada y la editada, para confirmarlo antes de guardar
+export function cambiosVenta(antes: DatosComparables, despues: DatosComparables): Cambio[] {
+  const filas: [string, (v: DatosComparables) => string][] = [
+    ['Figuras', (v) => v.lineas?.map((l) => `${l.cantidad} × ${l.nombre}${l.cotizacionId ? ' (apartada)' : ''} a ${formatMXN(l.precioUnitCents)}`).join(', ') ?? v.proyecto],
+    ['Cliente', (v) => v.cliente || 'Sin cliente'],
+    ['Fecha', (v) => v.fecha.split('-').reverse().join('/')],
+    ['Cobrado', (v) => formatMXN(v.cobradoCents)],
+    ['Incluye IVA', (v) => (v.incluyeIva ? 'Sí' : 'No')],
+    ['Ganancia real', (v) => formatMXN(v.gananciaRealCents)],
+  ]
+  return filas.map(([campo, f]) => ({ campo, antes: f(antes), despues: f(despues) })).filter((c) => c.antes !== c.despues)
+}
+
+// Un lote: la venta corregida, la diferencia de unidades y la versión anterior en auditoría
+export async function editarVentaFiguras(negocioId: string, venta: Venta, lineas: LineaTicket[], v: DatosTicket, actor: Actor) {
+  const nueva = armarVenta(lineas, v)
+  const { id, creado, ...antes } = venta
+  const base = ['negocios', negocioId] as const
+  const batch = writeBatch(db)
+  batch.update(doc(db, ...base, 'ventas', id), { ...nueva, editado: serverTimestamp() })
+  moverInventario(batch, negocioId, [...(venta.lineas ?? []), ...salen(nueva.lineas)])
+  batch.set(doc(collection(db, ...base, 'auditoria')), { accion: 'editar', coleccion: 'ventas', entidadId: id, antes: { ...antes, creado: creado.toISOString() }, despues: nueva, uid: actor.uid, email: actor.email, fecha: serverTimestamp() })
   await saved(batch.commit())
 }

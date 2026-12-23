@@ -3,16 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 
-const datos = vi.hoisted(() => ({ figuras: [] as unknown[], cots: [] as unknown[] }))
+const datos = vi.hoisted(() => ({ figuras: [] as unknown[], cots: [] as unknown[], ventas: [] as unknown[] }))
 vi.mock('../figuras/figuras', () => ({ useFiguras: () => datos.figuras }))
 vi.mock('../cotizaciones/useCotizaciones', () => ({ useCotizaciones: () => datos.cots }))
+vi.mock('../piezas/useVentas', () => ({ useVentas: () => datos.ventas }))
 vi.mock('../config/useConfig', () => ({ useConfig: () => ({ config: { ivaPct: 16 } }) }))
 vi.mock('../catalogo/useClientes', () => ({ useClientes: () => [{ id: 'juan', nombre: 'Juan' }] }))
 vi.mock('../negocio/context', () => ({ useNegocio: () => ({ id: 'n1' }) }))
-vi.mock('../auth/context', () => ({ useAuth: () => ({ uid: 'u1' }) }))
+vi.mock('../auth/context', () => ({ useAuth: () => ({ uid: 'u1', email: null }) }))
 vi.mock('../firebase', () => ({ db: {} }))
 const registrar = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
-vi.mock('./armarVenta', async (orig) => ({ ...(await orig<object>()), registrarVenta: registrar }))
+const editar = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+vi.mock('./armarVenta', async (orig) => ({ ...(await orig<object>()), registrarVenta: registrar, editarVentaFiguras: editar }))
 const { default: PuntoDeVentaPage } = await import('./PuntoDeVentaPage')
 
 datos.figuras = [
@@ -63,4 +65,34 @@ test('tocar otra vez la figura suma una unidad, hasta lo disponible', async () =
   await userEvent.click(dragon)
   expect(dragon).toBeDisabled()
   expect(screen.getByTestId('total-ticket')).toHaveTextContent('$348.00')
+})
+
+test('ver el historial no vacía el ticket', async () => {
+  datos.ventas = [{ id: 'v1', proyecto: 'Dragón', fecha: '2026-12-21', cobradoCents: 1, netoCents: 1, gananciaRealCents: 1, creado: new Date() }]
+  render(<MemoryRouter><PuntoDeVentaPage /></MemoryRouter>)
+  await userEvent.click(screen.getByRole('button', { name: 'Agregar Dragón' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Historial 1' }))
+  expect(screen.getByRole('region', { name: 'Historial de ventas' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Vender' }))
+  expect(screen.queryByRole('region', { name: 'Historial de ventas' })).not.toBeInTheDocument()
+  expect(screen.getByTestId('total-ticket')).toHaveTextContent('$116.00')
+})
+
+test('editar una venta: lo disponible incluye lo vendido, muestra los cambios y guarda solo al aceptar', async () => {
+  const venta = { id: 'v1', proyecto: 'Dragón ×2', cliente: 'Juan', fecha: '2026-12-21', cobradoCents: 23200, netoCents: 20000, gananciaRealCents: 10000, incluyeIva: true, ivaPct: 16, creado: new Date(), lineas: [{ figuraId: 'dragon', nombre: 'Dragón', cantidad: 2, precioUnitCents: 11600, costoUnitCents: 5000 }] }
+  datos.ventas = [venta]
+  render(<MemoryRouter initialEntries={['/venta?editar=v1']}><PuntoDeVentaPage /></MemoryRouter>)
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('No has cambiado nada.')
+  await userEvent.click(screen.getByRole('button', { name: 'Una Dragón más' }))
+  expect(screen.getByLabelText('Cantidad (de 5)')).toHaveValue('3')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Cobrado$232.00$348.00')
+  expect(editar).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Aceptar cambios' }))
+  expect(editar).toHaveBeenCalledWith('n1', venta, [expect.objectContaining({ cantidad: 3 })], expect.objectContaining({ cobradoCents: 34800, cliente: 'Juan', fecha: '2026-12-21' }), { uid: 'u1', email: null })
+  datos.ventas = []
 })

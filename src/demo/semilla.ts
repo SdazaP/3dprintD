@@ -70,5 +70,14 @@ export function semilla(): Record<string, Record<string, unknown>> {
     }
     s[`${N}/piezas/p${i + 1}`] = pieza
   })
+  // Una figura del catálogo: tanda de 4, con 2 vendidas en el punto de venta
+  const base = s[`${N}/cotizaciones/c7`] as { entrada: EntradaCotizacion; desglose: ReturnType<typeof cotizar> }
+  const { entrada, desglose: d } = base
+  const linea = { figuraId: 'nutria', nombre: 'Nutria', cantidad: 2, precioUnitCents: d.total, costoUnitCents: d.subtotal }
+  const neto = Math.round((d.total * 2) / 1.16)
+  s[`${N}/figuras/nutria`] = { nombre: 'Nutria', materiales: entrada.materiales, horas: entrada.horasImpresion, baseCotizacionId: 'c10', costoUnitCents: d.subtotal, precioUnitCents: d.total, existencias: 2 }
+  s[`${N}/cotizaciones/c10`] = { ...base, proyecto: 'Nutria', cliente: '', piezas: 4, figuras: [{ figuraId: 'nutria', nombre: 'Nutria', cantidad: 4 }], estado: 'fabricada', piezaId: 'p10', creado: dia('2026-12-15') }
+  s[`${N}/piezas/p10`] = { ...(s[`${N}/piezas/p7`] as object), cotizacionId: 'c10', proyecto: 'Nutria', cliente: '', cantidad: 4, figuras: [{ figuraId: 'nutria', cantidad: 4 }], enExistencias: true, creado: dia('2026-12-16') }
+  s[`${N}/ventas/v10`] = { proyecto: 'Nutria ×2', cliente: 'Jorge S.', fecha: '2026-12-20', cobradoCents: d.total * 2, incluyeIva: true, ivaPct: 16, netoCents: neto, costoRealCents: d.subtotal * 2, gananciaRealCents: neto - d.subtotal * 2, lineas: [linea], uid: 'demo-socio', creado: dia('2026-12-20') }
   return s
 }
