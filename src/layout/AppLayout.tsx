@@ -31,8 +31,8 @@ const iconoTema: Record<Theme, NombreIcono> = { system: 'sistema', light: 'claro
 
 // Menú verde casi negro; la sección activa toma el verde Bambu (lo único vivo del menú)
 const itemLateral = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] ${isActive ? 'bg-[var(--brand)] font-bold text-[var(--on-brand)]' : 'text-[var(--rail-ink)] hover:bg-white/8 hover:text-white'}`
-const botonLateral = 'flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] text-[var(--rail-ink)] hover:bg-white/8 hover:text-white'
+  `flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] ${isActive ? 'bg-[var(--brand)] font-bold text-[var(--on-brand)]' : 'text-[var(--rail-ink)] hover:bg-[var(--rail-hover)] hover:text-[var(--rail-strong)]'}`
+const botonLateral = 'flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[0.9375rem] text-[var(--rail-ink)] hover:bg-[var(--rail-hover)] hover:text-[var(--rail-strong)]'
 // En la hoja "Más" del celular (fondo claro) la fila activa es igual de viva
 const itemHoja = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-12 items-center gap-3 rounded-xl px-3 text-[0.9375rem] ${isActive ? 'bg-[var(--brand)] font-bold text-[var(--on-brand)]' : 'text-[var(--ink)] hover:bg-[var(--active)]'}`
@@ -64,7 +64,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-dvh bg-[var(--page)] lg:flex">
       <aside className="hidden w-60 shrink-0 flex-col bg-[var(--rail)] px-3 pt-4 pb-4 print:hidden lg:sticky lg:top-0 lg:flex lg:h-dvh">
-        <div className="flex h-12 items-center gap-2.5 px-3 text-white">
+        <div className="flex h-12 items-center gap-2.5 px-3 text-[var(--rail-strong)]">
           <Marca className="size-8" />
           <span className="truncate text-lg font-extrabold tracking-tight">{negocio.nombre}</span>
         </div>
@@ -115,12 +115,12 @@ export default function AppLayout() {
       {/* Celular: barra inferior con las secciones de todos los días */}
       <nav aria-label="Secciones (móvil)" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 bg-[var(--rail)] pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden">
         {barraMovil.map(([to, texto, icono]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${isActive ? 'text-white [&_svg]:text-[var(--brand)]' : 'text-[var(--rail-ink)]'}`}>
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${isActive ? 'text-[var(--rail-strong)] [&_svg]:text-[var(--brand)]' : 'text-[var(--rail-ink)]'}`}>
             <Icono nombre={icono} className="size-6" />
             {texto}
           </NavLink>
         ))}
-        <button type="button" onClick={() => setMas(true)} aria-haspopup="dialog" aria-expanded={mas} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${enMasActivo ? 'text-white [&_svg]:text-[var(--brand)]' : 'text-[var(--rail-ink)]'}`}>
+        <button type="button" onClick={() => setMas(true)} aria-haspopup="dialog" aria-expanded={mas} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${enMasActivo ? 'text-[var(--rail-strong)] [&_svg]:text-[var(--brand)]' : 'text-[var(--rail-ink)]'}`}>
           <Icono nombre="menu" className="size-6" />
           Más
         </button>

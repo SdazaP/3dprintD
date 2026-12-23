@@ -194,7 +194,7 @@ function Ticket({ figuras, cots, ivaPct, desde }: { figuras: Figura[]; cots: Cot
 
       {/* Celular: el ticket siempre a la vista mientras se eligen figuras */}
       {lineas.length > 0 && (
-        <a href="#ticket" className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex min-h-14 items-center justify-between rounded-2xl bg-[var(--rail)] px-5 text-white shadow-[0_12px_32px_-12px_rgba(0,0,0,0.5)] lg:hidden">
+        <a href="#ticket" className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex min-h-14 items-center justify-between rounded-2xl bg-[var(--green-deep)] px-5 text-white shadow-[0_12px_32px_-12px_rgba(0,0,0,0.5)] lg:hidden">
           <span className="text-sm">Ticket · {unidades} figura{unidades === 1 ? '' : 's'}</span>
           <span className="flex items-center gap-3"><strong className="text-lg tabular-nums">{formatMXN(cobrado)}</strong><span className="rounded-full bg-[var(--brand)] px-3 py-1 text-sm font-bold text-[var(--on-brand)]">Cobrar</span></span>
         </a>

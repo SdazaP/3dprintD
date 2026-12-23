@@ -12,8 +12,10 @@
   color-scheme: light;
   --page: #f2f4f2;
   --chrome: #f2f4f2;
-  --rail: #0e1a12;
-  --rail-ink: #c3d4c8;
+  --rail: #ffffff;
+  --rail-ink: #536057;
+  --rail-strong: #101410;
+  --rail-hover: #eaefeb;
   --frame: #f2f4f2;
   --panel: #ffffff;
   --card: #ffffff;
@@ -51,6 +53,8 @@
   --chrome: #0a0f0b;
   --rail: #060b07;
   --rail-ink: #a9bcae;
+  --rail-strong: #ffffff;
+  --rail-hover: rgb(255 255 255 / 0.08);
   --frame: #0a0f0b;
   --panel: #131a15;
   --card: #131a15;
