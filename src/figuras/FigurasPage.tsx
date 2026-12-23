@@ -6,52 +6,59 @@ import { useNegocio } from '../negocio/context'
 import { usePiezas } from '../piezas/usePiezas'
 import { armarConversion, convertir } from './convertir'
 import { formatHoras } from '../lib/duracion'
-import { formatMXN } from '../lib/money'
 import Icono from '../layout/Icono'
 import TituloPagina from '../layout/TituloPagina'
+import Ficha from './Ficha'
 import { useFiguras, type Figura } from './figuras'
 
 const gramos = (f: Figura) => f.materiales.reduce((s, m) => s + m.gramos, 0)
 
-// Catálogo de lo que se sabe fabricar. Tocar una figura la cotiza de nuevo con los precios de hoy.
+type Filtro = 'todas' | 'libre' | 'apartada' | 'agotada'
+const limpiar = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+
+// Catálogo de lo que se sabe fabricar: foto y etiqueta. Con existencias o apartadas abre su detalle; sin nada, se cotiza de nuevo.
 export default function FigurasPage() {
   const lista = useFiguras()
   const cots = useCotizaciones()
+  const [filtro, setFiltro] = useState<Filtro>('todas')
+  const [buscar, setBuscar] = useState('')
   if (!lista) return null
+  const filas = lista.map((f) => {
+    const n = f.existencias ?? 0
+    const apartadas = (cots ?? []).filter((c) => (c.apartadas?.[f.id] ?? 0) > 0)
+    const nApartadas = apartadas.reduce((s, c) => s + c.apartadas![f.id], 0)
+    const disp: Exclude<Filtro, 'todas'> = n > 0 ? 'libre' : nApartadas > 0 ? 'apartada' : 'agotada'
+    return { f, n, apartadas, nApartadas, disp }
+  })
+  const cuenta = (k: Filtro) => (k === 'todas' ? filas.length : filas.filter((x) => x.disp === k).length)
+  const q = limpiar(buscar)
+  const vistas = filas.filter((x) => (filtro === 'todas' || x.disp === filtro) && (!q || limpiar(x.f.nombre).includes(q)))
+  const chips: [Filtro, string][] = [['todas', 'Todas'], ['libre', 'En existencia'], ['apartada', 'Apartadas'], ['agotada', 'Sin existencias']]
   return (
     <>
     <TituloPagina titulo="Figuras" subtitulo="Lo que ya sabes fabricar, con sus existencias. Una sin disponibilidad se cotiza de nuevo al tocarla." />
     <Convertir figuras={lista} />
-    <section className="flex flex-col gap-2 pb-10">
-      <h2 className="text-lg font-semibold">Catálogo ({lista.length})</h2>
-      {lista.length === 0 && <p className="text-sm text-zinc-600">Aún no hay figuras. Se agregan solas al guardar una cotización en la calculadora.</p>}
-      <ul className="flex flex-col">
-        {lista.map((f) => {
-          const n = f.existencias ?? 0
-          const apartadas = (cots ?? []).filter((c) => (c.apartadas?.[f.id] ?? 0) > 0)
-          const nApartadas = apartadas.reduce((s, c) => s + c.apartadas![f.id], 0)
-          return (
-            <li key={f.id}>
-              <Link to={n > 0 || nApartadas > 0 ? `/figuras/${encodeURIComponent(f.id)}` : `/calculadora?figura=${encodeURIComponent(f.id)}`} className="fila flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{f.nombre}</span>
-                  <span className="text-zinc-600">{[`${gramos(f)} g`, formatHoras(f.horas), `${formatMXN(f.precioUnitCents)} c/u`].join(' · ')}</span>
-                  {nApartadas > 0 && <span className="block text-zinc-600">{nApartadas} apartada{nApartadas === 1 ? '' : 's'} para {[...new Set(apartadas.map((c) => c.cliente || c.proyecto))].join(', ')}</span>}
-                </span>
-                {n > 0 ? (
-                  <span className="pill bg-green-100 !text-xs !font-medium text-green-900">{n} disponible{n === 1 ? '' : 's'}</span>
-                ) : nApartadas > 0 ? (
-                  <span className="pill bg-amber-100 !text-xs !font-medium text-amber-900">Apartada{nApartadas === 1 ? '' : 's'}</span>
-                ) : (
-                  <span className="flex items-center gap-1 text-right">
-                    <span className={`pill !text-xs !font-medium ${n < 0 ? 'bg-red-100 text-red-800' : 'bg-zinc-100 text-zinc-800'}`}>{n < 0 ? `${n} (revisar)` : 'Sin disponibilidad'}</span>
-                    <Icono nombre="mas" className="size-4" />
-                  </span>
-                )}
-              </Link>
-            </li>
-          )
-        })}
+    <section aria-labelledby="catalogo" className="sin-tarjeta flex flex-col gap-4 pb-10">
+      <h2 id="catalogo" className="sr-only">Catálogo ({lista.length})</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        {chips.map(([k, t]) => <button key={k} type="button" className="chip" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} <span className="cuenta">{cuenta(k)}</span></button>)}
+        <label className="min-w-[12rem] flex-1 sm:max-w-72 sm:ml-auto"><span className="sr-only">Buscar figura</span><input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar figura…" className="min-h-11 w-full rounded-full border border-zinc-300 px-4 text-base" /></label>
+      </div>
+      {lista.length === 0 && <p className="rounded-2xl bg-white p-5 text-sm text-zinc-600">Aún no hay figuras. Se agregan solas al guardar una cotización en la calculadora.</p>}
+      {lista.length > 0 && vistas.length === 0 && <p className="rounded-2xl bg-white p-5 text-sm text-zinc-600">Ninguna figura coincide.</p>}
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-3 gap-y-4">
+        {vistas.map(({ f, n, apartadas, nApartadas, disp }) => (
+          <li key={f.id}>
+            <Link to={disp === 'agotada' ? `/calculadora?figura=${encodeURIComponent(f.id)}` : `/figuras/${encodeURIComponent(f.id)}`} className="flex flex-col transition-transform active:scale-[0.98]">
+              <Ficha nombre={f.nombre} foto={f.foto} datos={[`${gramos(f)} g`, formatHoras(f.horas)].join(' · ')} precioCents={f.precioUnitCents}
+                disponibilidad={n < 0 ? 'agotada' : disp}
+                estado={n > 0 ? `${n} disponible${n === 1 ? '' : 's'}` : n < 0 ? `${n} (revisar)` : disp === 'apartada' ? `Apartada${nApartadas === 1 ? '' : 's'}` : 'Sin disponibilidad'}>
+                {nApartadas > 0 && <span className="mt-1 block truncate text-xs text-[var(--warn-ink)]">{nApartadas} apartada{nApartadas === 1 ? '' : 's'} para {[...new Set(apartadas.map((c) => c.cliente || c.proyecto))].join(', ')}</span>}
+                {disp === 'agotada' && <span className="mt-1 flex items-center gap-1 text-xs text-zinc-600"><Icono nombre="mas" className="size-3.5" />Cotizar de nuevo</span>}
+              </Ficha>
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
     </>

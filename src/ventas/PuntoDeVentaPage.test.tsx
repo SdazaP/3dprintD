@@ -53,3 +53,14 @@ test('"Vender lo apartado" llega con el cliente y lo apartado en el ticket', () 
   expect(screen.getByRole('button', { name: 'Agregar Dragón apartado' })).toBeDisabled()
   datos.cots = []
 })
+
+test('tocar otra vez la figura suma una unidad, hasta lo disponible', async () => {
+  render(<MemoryRouter><PuntoDeVentaPage /></MemoryRouter>)
+  const dragon = screen.getByRole('button', { name: 'Agregar Dragón' })
+  await userEvent.click(dragon)
+  await userEvent.click(dragon)
+  expect(screen.getByLabelText('Cantidad (de 3)')).toHaveValue('2')
+  await userEvent.click(dragon)
+  expect(dragon).toBeDisabled()
+  expect(screen.getByTestId('total-ticket')).toHaveTextContent('$348.00')
+})

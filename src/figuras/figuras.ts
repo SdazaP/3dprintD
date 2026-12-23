@@ -16,6 +16,7 @@ export type Figura = {
   costoUnitCents: number
   precioUnitCents: number // con IVA
   existencias?: number // se suma y resta con increment(); no existe hasta la primera fabricación
+  foto?: string // URL de la foto del producto; mientras no haya, se muestra su inicial
 }
 
 // El id es el nombre normalizado: la misma figura escrita con otras mayúsculas o acentos no se duplica

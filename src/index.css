@@ -1,94 +1,107 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
-  --color-primary: #1d6b45;
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-primary: #008a36;
 }
 
-/* Estilo "framed-sheet" (taste-skill, semilla 1191899666) con el verde de la marca:
-   un marco verde grisáceo (la cara de la app) sostiene la barra lateral y la superior; el trabajo va en una hoja
-   blanca con borde de 1px y 16px de radio, sin sombras. El verde solo va en los datos, el logo y la acción principal.
-   --chrome: el marco · --frame/--panel: la hoja · --card: tarjetas dentro de la hoja · --active: fila activa del menú */
+/* "Etiqueta de vivero" en los colores de Bambu Lab: fondo gris verdoso claro para leer al sol, menú verde casi negro,
+   tarjetas blancas como etiquetas. El verde Bambu (--brand) solo marca lo vivo: sección activa, en existencia, foco.
+   --green es el verde para texto (contraste 4.5:1); --primary-bg el de los botones con texto blanco. */
 :root, :root[data-theme='light'] {
   color-scheme: light;
-  --page: #edf1ec;
-  --chrome: #edf1ec;
-  --frame: #ffffff;
+  --page: #f2f4f2;
+  --chrome: #f2f4f2;
+  --rail: #0e1a12;
+  --rail-ink: #c3d4c8;
+  --frame: #f2f4f2;
   --panel: #ffffff;
   --card: #ffffff;
-  --raised: #f6f8f5;
-  --active: #e1e8e1;
+  --raised: #eaefeb;
+  --active: #e2e9e4;
   --field: #ffffff;
-  --line: #e3e8e2;
-  --edge: #dfe5de;
-  --control: #cfd6ce;
-  --track: #eef2ed;
-  --ink: #131815;
-  --muted: #59625b;
-  --green: #1d6b45;
-  --green-deep: #13502f;
-  --green-mid: #2e8b5c;
-  --green-soft: #9fd4b6;
-  --green-pale: #c7e3d2;
+  --line: #e0e6e1;
+  --edge: #e0e6e1;
+  --control: #c6d0c8;
+  --track: #e5ebe6;
+  --ink: #101410;
+  --muted: #536057;
+  --brand: #00ae42;
+  --on-brand: #04140a;
+  --primary-bg: #008a36;
+  --primary-hover: #00742d;
+  --green: #00803a;
+  --green-deep: #0e1a12;
+  --green-mid: #00a03d;
+  --green-soft: #8fe0ae;
+  --green-pale: #d3f1de;
   --on-green: #ffffff;
-  --pos: #1d6b45;
+  --pos: #00803a;
   --neg: #b42318;
-  --neg-bg: #ffedea;
-  --pos-bg: #dcf2e4;
-  --warn-bg: #fffbeb;
-  --warn-ink: #92400e;
-  --hatch: rgba(19, 24, 21, 0.3);
-  --bar-now: #1d6b45;
+  --neg-bg: #ffe9e5;
+  --pos-bg: #dcf5e5;
+  --warn-bg: #fff4d6;
+  --warn-ink: #7a4b00;
+  --hatch: rgba(16, 20, 16, 0.3);
+  --bar-now: #00ae42;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #0b0d0c;
-  --chrome: #0b0d0c;
-  --frame: #121513;
-  --panel: #121513;
-  --card: #171b18;
-  --raised: #1c211d;
-  --active: #1f2621;
-  --field: #1c211d;
-  --line: #252b27;
-  --edge: #232925;
-  --control: #3a433c;
-  --track: #222824;
-  --ink: #f0f3f0;
-  --muted: #a6b0a8;
-  --green: #4bb37d;
-  --green-deep: #1c5a3a;
-  --green-mid: #2f8a5c;
-  --green-soft: #7fd3a5;
-  --green-pale: #2a4a37;
-  --on-green: #ffffff;
-  --pos: #6fcf9a;
+  --page: #0a0f0b;
+  --chrome: #0a0f0b;
+  --rail: #060b07;
+  --rail-ink: #a9bcae;
+  --frame: #0a0f0b;
+  --panel: #131a15;
+  --card: #131a15;
+  --raised: #19221b;
+  --active: #1d2820;
+  --field: #19221b;
+  --line: #222d25;
+  --edge: #222d25;
+  --control: #36443a;
+  --track: #1d2620;
+  --ink: #eef3ef;
+  --muted: #9bad9f;
+  --brand: #00c24b;
+  --on-brand: #04140a;
+  --primary-bg: #00ae42;
+  --primary-hover: #00c24b;
+  --green: #3fd67a;
+  --green-deep: #0e1a12;
+  --green-mid: #00a03d;
+  --green-soft: #7fe0a6;
+  --green-pale: #183823;
+  --on-green: #04140a;
+  --pos: #5fe08f;
   --neg: #ff9a8f;
-  --neg-bg: #33201e;
-  --pos-bg: #17301f;
-  --warn-bg: #2e2715;
+  --neg-bg: #34201d;
+  --pos-bg: #13301e;
+  --warn-bg: #2f2714;
   --warn-ink: #f3c879;
-  --hatch: rgba(240, 243, 240, 0.32);
-  --bar-now: #6fcf9a;
+  --hatch: rgba(238, 243, 239, 0.32);
+  --bar-now: #3fd67a;
 }
 
 html { background: var(--page); }
 body { min-height: 100dvh; color: var(--ink); background: var(--page); font-feature-settings: 'tnum' 1; -webkit-tap-highlight-color: transparent; }
-::selection { background: var(--green-soft); color: #0f3f28; }
-:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+::selection { background: var(--green-soft); color: #04140a; }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--control); border-radius: 999px; border: 2px solid var(--page); }
+input, textarea { caret-color: var(--brand); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 /* Los componentes usan clases de Tailwind; aquí se les da el tema (sin capa, así que ganan a las utilidades) */
 /* Tarjetas: blancas con borde de 1px, 16px de radio, sin sombra (el diálogo flota y es lo único con sombra) */
 .bg-white { background: var(--card); border: 1px solid var(--line); }
 [role='alertdialog'] .bg-white { background: var(--card); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.35); }
 .shadow { box-shadow: none; }
-.rounded-3xl, .rounded-2xl { border-radius: 1rem; }
+.rounded-3xl, .rounded-2xl { border-radius: 1.125rem; }
 div.rounded-xl, section.rounded-xl, p.rounded-xl, li.rounded-xl { border-radius: 0.75rem; }
 button.rounded-xl, a.rounded-xl, button.rounded-2xl { border-radius: 999px; }
 input, select, textarea { background: var(--field); color: var(--ink); font-size: 1rem; border-radius: 0.625rem; }
 input::placeholder { color: var(--muted); }
 input.border-zinc-300, select.border-zinc-300, textarea.border-zinc-300 { border-color: var(--control); }
-input:focus, select:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent); }
+input:focus, select:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); }
 
 .text-zinc-500, .text-zinc-600 { color: var(--muted); }
 .text-zinc-800 { color: var(--ink); }
@@ -99,9 +112,9 @@ button, a { transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), backgrou
 button { cursor: pointer; }
 button:active:not(:disabled), a.rounded-full:active { transform: scale(0.97); }
 button:disabled { cursor: not-allowed; }
-.bg-primary { background: var(--green); color: var(--on-green); font-weight: 600; }
-.bg-primary:hover:not(:disabled) { background: var(--green-deep); }
-:root[data-theme='dark'] .bg-primary:hover:not(:disabled) { background: var(--green-mid); }
+.bg-primary { background: var(--primary-bg); color: #fff; font-weight: 700; }
+:root[data-theme='dark'] .bg-primary { color: var(--on-brand); }
+.bg-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .text-primary { color: var(--green); }
 .border-primary { border-color: var(--green); }
 /* Botón secundario: contorno neutro y texto en tinta; el verde queda para la acción principal */
@@ -120,16 +133,16 @@ button.border.border-zinc-300:hover:not(:disabled), a.border.border-zinc-300:hov
 .border-red-700 { border-color: var(--neg); }
 button.border.border-red-700 { color: var(--neg); }
 
-/* Tarjeta verde plana: una por pantalla, para la cifra que responde la pregunta de la pantalla */
-.tarjeta-oscura { color: var(--on-green); background: var(--green); border: 0; }
-:root[data-theme='dark'] .tarjeta-oscura { background: var(--green-deep); }
+/* Tarjeta verde bosque: una por pantalla, para la cifra que responde la pregunta de la pantalla */
+.tarjeta-oscura { color: #fff; background: var(--green-deep); border: 0; }
+:root[data-theme='dark'] .tarjeta-oscura { background: #12301d; }
 .tarjeta-oscura .mudo, .tarjeta-oscura .text-zinc-500, .tarjeta-oscura .text-zinc-600 { color: rgba(255, 255, 255, 0.86); }
 .tarjeta-oscura .text-red-700 { color: #fff; }
-.tarjeta-oscura .text-green-800, .tarjeta-oscura .text-green-900 { color: #c9f2da; }
+.tarjeta-oscura .text-green-800, .tarjeta-oscura .text-green-900 { color: #8fe0ae; }
 .tarjeta-oscura .barra { background: rgba(255, 255, 255, 0.2); }
 .tarjeta-oscura input { background: rgba(255, 255, 255, 0.12); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
-.tarjeta-oscura .bg-primary { background: #fff; color: var(--green-deep); }
-.tarjeta-oscura .bg-primary:hover:not(:disabled) { background: #e8f5ee; }
+.tarjeta-oscura .bg-primary { background: var(--brand); color: var(--on-brand); }
+.tarjeta-oscura .bg-primary:hover:not(:disabled) { background: #3fd67a; }
 .tarjeta-oscura button.border.border-zinc-300 { border-color: rgba(255, 255, 255, 0.6); color: #fff; }
 .tarjeta-oscura .pill { background: rgba(255, 255, 255, 0.16); color: #fff; }
 
@@ -144,7 +157,7 @@ button.border.border-red-700 { color: var(--neg); }
 li + li > .fila { border-top: 1px solid var(--line); border-radius: 0; }
 
 /* Páginas de formularios y listas: cada bloque de primer nivel es una tarjeta */
-main > form:not(.bg-white), main > section:not(.bg-white):not(.tarjeta-oscura), main > div > form:not(.bg-white), main > div > section:not(.bg-white):not(.tarjeta-oscura):not(.sin-tarjeta) {
+main > form:not(.bg-white), main > section:not(.bg-white):not(.tarjeta-oscura):not(.sin-tarjeta), main > div > form:not(.bg-white), main > div > section:not(.bg-white):not(.tarjeta-oscura):not(.sin-tarjeta) {
   background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1.25rem;
 }
 main > form, main > section { margin-bottom: 1rem; }
@@ -153,8 +166,31 @@ main > form, main > section { margin-bottom: 1rem; }
 .sin-barra::-webkit-scrollbar { display: none; }
 
 /* Títulos de pantalla: 24px en celular, 28px en computadora (pantallas de trabajo, no de portada) */
-.titulo-pantalla { font-size: 1.5rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; }
-@media (min-width: 1024px) { .titulo-pantalla { font-size: 1.75rem; } }
+.titulo-pantalla { font-size: 1.875rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; }
+@media (min-width: 1024px) { .titulo-pantalla { font-size: 2.5rem; } }
+
+/* En la capa de componentes, para que las utilidades (hidden, sm:inline-flex…) les ganen */
+@layer components {
+/* Filtros en píldora (pestañas de una lista) */
+.chip { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.chip[aria-pressed='true'], .chip[aria-current='true'] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.chip .cuenta { font-variant-numeric: tabular-nums; opacity: 0.7; }
+
+/* Etiqueta de figura: foto arriba y la etiqueta blanca colgada, con su perforación */
+.etiqueta { position: relative; margin: -1.25rem 0.5rem 0; padding: 0.75rem 0.75rem 0.75rem 1.75rem; border-radius: 0.875rem; background: var(--card); border: 1px solid var(--line); }
+.etiqueta::before { content: ''; position: absolute; left: 0.625rem; top: 1.0625rem; width: 0.5625rem; height: 0.5625rem; border-radius: 50%; background: var(--page); box-shadow: inset 0 0 0 2px var(--brand); }
+.etiqueta.agotada::before { box-shadow: inset 0 0 0 2px var(--control); }
+.etiqueta.apartada::before { box-shadow: inset 0 0 0 2px #d99a00; }
+.foto { aspect-ratio: 4 / 3; border-radius: 1rem; overflow: hidden; background: var(--raised); }
+.foto img { width: 100%; height: 100%; object-fit: cover; }
+/* Punto de disponibilidad: se lee por tono y por forma, no solo por color */
+.punto { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; font-weight: 700; }
+.punto::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
+.punto.libre { color: var(--green); }
+.punto.apartada { color: var(--warn-ink); }
+.punto.agotada { color: var(--muted); }
+.punto.agotada::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+}
 
 @media print {
   body, html { background: #fff !important; color: #000; }

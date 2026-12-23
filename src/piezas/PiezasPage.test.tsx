@@ -10,6 +10,7 @@ const piezas: Pieza[] = Array.from({ length: 25 }, (_, i) => ({
   gananciaRealCents: 4500, estado: i === 0 ? 'vendida' : 'fabricada', creado: new Date('2026-12-19'),
 }))
 vi.mock('./usePiezas', () => ({ usePiezas: () => piezas }))
+vi.mock('../figuras/figuras', () => ({ idFigura: (n: string) => n, useFiguras: () => [] }))
 const { default: PiezasPage } = await import('./PiezasPage')
 const ver = () => render(<MemoryRouter><PiezasPage /></MemoryRouter>)
 
@@ -26,7 +27,7 @@ test('busca por texto y filtra por estado', async () => {
   expect(screen.getAllByRole('link')).toHaveLength(1)
   expect(screen.getByText('1 de 25 piezas')).toBeInTheDocument()
   await userEvent.clear(screen.getByLabelText('Buscar por proyecto o cliente'))
-  await userEvent.selectOptions(screen.getByLabelText('Estado'), 'vendida')
+  await userEvent.click(screen.getByRole('button', { name: /Vendidas/ }))
   expect(screen.getAllByRole('link')).toHaveLength(1)
   expect(screen.getByText(/Ganancia real/)).toBeInTheDocument()
 })

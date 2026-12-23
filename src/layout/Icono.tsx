@@ -36,7 +36,7 @@ export default function Icono({ nombre, className = 'size-5' }: { nombre: Nombre
 export function Marca({ className = 'size-10' }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
-      <circle cx="20" cy="20" r="17" fill="none" stroke="var(--green)" strokeWidth="4" />
+      <circle cx="20" cy="20" r="17" fill="none" stroke="var(--brand)" strokeWidth="4" />
       <path d="M20 11.5l7.5 4.2v8.6L20 28.5l-7.5-4.2v-8.6zM20 20l7.5-4.3M20 20v8.5M20 20l-7.5-4.3" fill="none" stroke="var(--green)" strokeWidth="2.2" strokeLinejoin="round" />
     </svg>
   )
